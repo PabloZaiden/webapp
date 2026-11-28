@@ -1,4 +1,7 @@
-import { generate, parse, tokenize, tokenTypes } from "css-tree";
+/// <reference path="./css-tree.d.ts" />
+import generate from "css-tree/generator";
+import parse from "css-tree/parser";
+import { tokenize, tokenTypes } from "css-tree/tokenizer";
 import { THEME_STYLE_TOKENS, themeStyleSchema, type AppearanceTheme, type ThemeStyle, type ThemeStyleTokens } from "../contracts";
 
 const themeNameComment = /^[\w-]+ (CSS )?theme:/i;
