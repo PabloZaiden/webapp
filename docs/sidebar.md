@@ -277,6 +277,12 @@ pins. When the source node is available, pinned entries reuse its current
 renderer; if it is no longer available, the framework falls back to the
 serializable standard presentation.
 
+When a row needs a rich subtitle or secondary metadata, return
+`SidebarItemContent` from its `render` callback. It preserves the standard
+title and badge; `itemLayout: "subtitle-above-title"` places the metadata
+below the title. Supply the content rather than styling the sidebar's
+internal grid.
+
 ## Programmatic sidebar controls
 
 `WebAppRoot` exposes a typed controller ref for application shell integrations that

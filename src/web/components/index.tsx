@@ -4,10 +4,20 @@ import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/t
 import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
 import { isTopmostOverlayElement, useOverlayLifecycle } from "../overlay";
 import { isDestructiveActionMenuItem, submitActionMenuForm } from "../action-menu-item";
+import { FocusPreservingButton } from "./focus-preserving-button";
+export { FocusPreservingButton } from "./focus-preserving-button";
 
 export type ButtonVariant = "default" | "primary" | "danger" | "ghost" | "link";
 export type ButtonSize = "xs" | "sm" | "md" | "lg";
 export type FieldWidth = "short" | "normal" | "full";
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  tone?: "neutral" | "danger";
+  size?: ButtonSize;
+  loading?: boolean;
+  icon?: ReactNode;
+  preserveFocus?: boolean;
+}
 
 export function Button({
   variant = "ghost",
@@ -17,13 +27,16 @@ export function Button({
   className = "",
   disabled,
   children,
+  icon,
+  preserveFocus = false,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; tone?: "neutral" | "danger"; size?: ButtonSize; loading?: boolean }) {
+}: ButtonProps) {
+  const Control = preserveFocus ? FocusPreservingButton : "button";
   return (
-    <button type="button" {...props} aria-busy={loading || undefined} disabled={disabled || loading} className={`wapp-button wapp-button-${variant} wapp-button-${size} wapp-button-tone-${tone}${loading ? " wapp-button-loading" : ""} ${className}`}>
+    <Control type="button" {...props} aria-busy={loading || undefined} disabled={disabled || loading} className={`wapp-button wapp-button-${variant} wapp-button-${size} wapp-button-tone-${tone}${loading ? " wapp-button-loading" : ""} ${className}`}>
       {loading ? <span className="wapp-button-spinner" aria-hidden="true" /> : null}
-      <span className="wapp-button-content">{children}</span>
-    </button>
+      <span className="wapp-button-content">{icon ? <span className="wapp-button-icon">{icon}</span> : null}{children}</span>
+    </Control>
   );
 }
 

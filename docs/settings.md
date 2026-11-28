@@ -26,6 +26,12 @@ Structured rows take content, feedback and actions. Use `SettingsLayout`,
 actions. Keep short fields content-sized and controls/actions right-aligned;
 see [UI guidelines](ui-guidelines.md). Delete actions require `ConfirmDialog`.
 
+When supplying a custom Settings route, use `SettingsView` to keep category
+navigation and the remembered selection. Pass `categories` for ordering,
+labels and panels that go before or after regular sections. Filter both
+categories and sections before passing them to the view; it does not enforce
+authorization.
+
 ## Persistence
 
 All UI preferences default to memory: theme, sidebar pins/collapse/tabs and
@@ -45,6 +51,9 @@ initializeWebAppTheme();
 
 `WebAppPreferenceAdapter` has synchronous `getItem`, `setItem`, `removeItem`.
 The browser adapter accesses only its explicitly selected Storage.
+Use `readPreference` and `writePreference` for additional UI preferences;
+explicitly handle the returned storage result. A browser adapter also provides
+`subscribe` for changes in other tabs. This is not a credential store.
 If browser policy denies access with a SecurityError, it reports the failure and
 uses memory-only preferences so startup remains usable.
 `clientScopedStorageKey` retains the `:client:<encoded-scope>` format; an empty
@@ -70,22 +79,32 @@ loading/error/retry. Reuse it for app logic instead of observing root DOM.
 
 ## Visual themes
 
-Use the public `ThemeStyles` component to apply a visual theme independently
-of Light/Dark/System. Omit `theme` to restore the framework defaults:
+`WebAppRoot` includes the shared Appearance screen and uses Rounded Graphite
+if there is no saved visual theme. Light/Dark/System is a separate preference.
+Preview a theme before applying it, or add `?safe-theme=1` before the URL
+fragment to recover without loading a visual theme or changing the saved
+selection.
 
-```tsx
-<ThemeStyles theme={{
-  light: { "--wapp-sidebar-bg": "#edf2ef", "--wapp-primary": "#28634c" },
-  dark: { "--wapp-sidebar-bg": "#111c17", "--wapp-primary": "#9cd9b4" },
-}} />
-```
+Use `WebAppRoot.appearance` to supply a catalog, change the default, or inject
+an adapter for account synchronization. The adapter can subscribe to app-owned
+invalidations; Webapp handles reloads and reconciles saves. Without an adapter,
+appearance uses the configured UI preference store; it is memory-only by
+default. Pass `appearance={false}` only when the app manages visual styles
+outside the shared appearance workflow. For a custom Settings route, enable
+`showAppearance` on `SettingsView` to include the shared screen.
 
-Applications own catalogs, imports and persistence. Validate imported or stored
-definitions with `themeStyleSchema` from `/contracts`; it is also enforced by
-`ThemeStyles`. Supported token names are exported as `THEME_STYLE_TOKENS`.
+The shared screen imports and exports token palettes. Set `allowCustomCss`
+only when the app intends to let users author and apply ordinary stylesheets,
+including styles that can change or hide its controls. Account-backed apps can
+use `createAppearanceCatalog(options).schema` to validate preferences with the
+same catalog and CSS policy as the client. `ThemeStyles` remains available for
+standalone visual composition.
+
+Supported token names are exported as `THEME_STYLE_TOKENS`.
 Colors accept hex notation or `transparent`; radii accept `px`/`rem` up to 24px,
-and border widths up to 2px. Arbitrary declarations, resource URLs and CSS
-expressions are not supported. Partial palettes inherit the default tokens.
+and border widths up to 2px. Token palettes do not accept arbitrary
+declarations, resource URLs or CSS expressions. Partial palettes inherit the
+unthemed tokens.
 Keep text/background contrast and semantic status colors accessible.
 
 The root's public `data-wapp-themed` attribute is present while a custom style
@@ -95,7 +114,7 @@ radius and border-width tokens instead of selecting shell nodes. Use
 `--wapp-sidebar-radius` to round the sidebar and `--wapp-sidebar-outline-width`
 to border all four sides. The outline width overrides the right-edge-only
 `--wapp-sidebar-border-width` when supplied.
-The component's lifetime owns its styles; mount one active instance per app.
+Mount only one active appearance or `ThemeStyles` instance per app.
 
 `useLogLevel()` reflects the supplied runtime's level and optional environment
 lock metadata. Apps update their own preference/server state and publish a new

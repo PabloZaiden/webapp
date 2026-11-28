@@ -97,4 +97,5 @@ export interface WebAppRootProps {
   };
   version?: string;
   theme?: import("./theme").WebAppThemeAdapter;
+  appearance?: false | import("./appearance").WebAppAppearanceOptions;
 }

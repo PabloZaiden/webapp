@@ -3,6 +3,8 @@ export * from "./realtime";
 export * from "./response-metadata";
 export * from "./sidebar-pins";
 export * from "./theme-style";
+export * from "./appearance";
+export * from "./appearance-themes";
 
 export const VALID_LOG_LEVELS = ["silly", "trace", "debug", "info", "warn", "error", "fatal"] as const;
 export type LogLevelName = typeof VALID_LOG_LEVELS[number];
