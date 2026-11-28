@@ -10,9 +10,10 @@ export const THEME_COLOR_TOKENS = [
   "--wapp-sidebar-text", "--wapp-sidebar-hover-bg", "--wapp-sidebar-section-hover-bg", "--wapp-sidebar-active-bg",
   "--wapp-sidebar-active-text", "--wapp-content-bg", "--wapp-header-bg",
 ] as const;
-export const THEME_RADIUS_TOKENS = ["--wapp-panel-radius", "--wapp-control-radius"] as const;
+export const THEME_RADIUS_TOKENS = ["--wapp-panel-radius", "--wapp-control-radius", "--wapp-sidebar-radius"] as const;
 export const THEME_BORDER_TOKENS = [
   "--wapp-panel-border-width", "--wapp-control-border-width", "--wapp-sidebar-border-width",
+  "--wapp-sidebar-outline-width",
 ] as const;
 export const THEME_STYLE_TOKENS = [...THEME_COLOR_TOKENS, ...THEME_RADIUS_TOKENS, ...THEME_BORDER_TOKENS] as const;
 export type ThemeStyleToken = typeof THEME_STYLE_TOKENS[number];

@@ -91,7 +91,10 @@ Keep text/background contrast and semantic status colors accessible.
 The root's public `data-wapp-themed` attribute is present while a custom style
 is mounted. Applications may use it to opt their own content into themed
 colors; shell geometry remains framework-owned. Use sidebar/content surface,
-panel/control radius and border-width tokens instead of selecting shell nodes.
+radius and border-width tokens instead of selecting shell nodes. Use
+`--wapp-sidebar-radius` to round the sidebar and `--wapp-sidebar-outline-width`
+to border all four sides. The outline width overrides the right-edge-only
+`--wapp-sidebar-border-width` when supplied.
 The component's lifetime owns its styles; mount one active instance per app.
 
 `useLogLevel()` reflects the supplied runtime's level and optional environment

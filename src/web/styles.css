@@ -176,7 +176,10 @@ textarea::placeholder {
   padding-top: var(--wapp-sidebar-safe-area-top, var(--wapp-safe-area-top));
   padding-left: var(--wapp-safe-area-left);
   overflow: hidden;
-  border-right: var(--wapp-sidebar-border-width, 0px) solid var(--wapp-border-soft);
+  border-style: solid;
+  border-color: var(--wapp-border-soft);
+  border-width: var(--wapp-sidebar-outline-width, 0px var(--wapp-sidebar-border-width, 0px) 0px 0px);
+  border-radius: var(--wapp-sidebar-radius, 0px);
   background: var(--wapp-sidebar-bg);
   color: var(--wapp-sidebar-text);
   margin-left: 0;
