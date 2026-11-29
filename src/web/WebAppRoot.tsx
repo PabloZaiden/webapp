@@ -10,6 +10,7 @@ import type { HeaderContext, WebAppRootController, WebAppRootProps } from "./roo
 import type { ActionMenuItem, SidebarNode, SidebarNodeSnapshot, SidebarTab, WebAppRoute } from "./sidebar/types";
 import { HeaderActionsProvider } from "./header-actions";
 import { ThemeProvider } from "./theme";
+import { AppearanceProvider } from "./appearance";
 import { UnsavedChangesProvider } from "./unsaved-changes";
 import { setLogLevel } from "./logger";
 import { useReducedMotion } from "./motion";
@@ -75,6 +76,7 @@ function WebAppRootContent({
   appName,
   appIcon,
   homeRoute,
+  appearance,
   sidebar,
   routes,
   mainOverlay,
@@ -326,7 +328,8 @@ function WebAppRootContent({
   const effectiveVersion = getWebAppClientVersion() ?? version ?? "";
   let view: ReactNode;
   if (route.view === "settings" && !routes["settings"]) {
-    view = <SettingsView appName={appName} version={effectiveVersion} customSections={settings?.sections ?? []} route={route} navigate={navigate} />;
+    view = <SettingsView appName={appName} version={effectiveVersion} showAppearance={appearance !== false}
+      customSections={settings?.sections ?? []} route={route} navigate={navigate} />;
   } else {
     const registeredView = routes[route.view];
     view = typeof registeredView === "function"
@@ -409,9 +412,10 @@ function WebAppRootWithConfig({
     }
   }, [logLevel]);
 
+  const content = <WebAppRootContent {...props} runtime={runtime} loading={!runtime.ready} error={runtime.error} refresh={refreshWebAppRuntime} controllerRef={controllerRef} />;
   return (
     <ThemeProvider key={`${runtime.scope}:${runtime.generation}`} adapter={props.theme}>
-      <WebAppRootContent {...props} runtime={runtime} loading={!runtime.ready} error={runtime.error} refresh={refreshWebAppRuntime} controllerRef={controllerRef} />
+      {props.appearance === false ? content : <AppearanceProvider options={props.appearance}>{content}</AppearanceProvider>}
     </ThemeProvider>
   );
 }

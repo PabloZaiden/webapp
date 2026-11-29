@@ -6,13 +6,14 @@ function declarations(tokens: ThemeStyleTokens): string {
 }
 
 /** App-supplied visual tokens, independent of the saved Light/Dark/System mode. */
-export function ThemeStyles({ theme }: { theme?: ThemeStyle }) {
+export function ThemeStyles({ theme, css }: { theme?: ThemeStyle; css?: string }) {
   const parsed = theme === undefined ? undefined : themeStyleSchema.parse(theme);
-  const themed = parsed !== undefined
-    && (Object.keys(parsed.light).length > 0 || Object.keys(parsed.dark).length > 0);
+  const themed = Boolean(css) || (parsed !== undefined
+    && (Object.keys(parsed.light).length > 0 || Object.keys(parsed.dark).length > 0));
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute("data-wapp-themed", themed);
     return () => document.documentElement.removeAttribute("data-wapp-themed");
   }, [themed]);
+  if (css !== undefined) return css ? <style>{css}</style> : null;
   return parsed ? <style>{`:root:not(.dark){${declarations(parsed.light)}}:root.dark{${declarations(parsed.dark)}}`}</style> : null;
 }

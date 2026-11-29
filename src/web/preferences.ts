@@ -4,6 +4,7 @@ export interface WebAppPreferenceAdapter {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  subscribe?(key: string, listener: () => void): () => void;
 }
 
 export interface WebAppPreferenceOptions {
@@ -43,6 +44,13 @@ export function createBrowserPreferenceAdapter(storage?: Storage): WebAppPrefere
     getItem: key => selected.getItem(key),
     setItem: (key, value) => { selected.setItem(key, value); },
     removeItem: key => { selected.removeItem(key); },
+    subscribe(key, listener) {
+      const handleStorage = (event: StorageEvent) => {
+        if (event.storageArea === selected && (event.key === null || event.key === key)) listener();
+      };
+      window.addEventListener("storage", handleStorage);
+      return () => window.removeEventListener("storage", handleStorage);
+    },
   };
 }
 

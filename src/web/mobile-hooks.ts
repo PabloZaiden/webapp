@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isVisualViewportReduced, observeVisualViewport } from "./visual-viewport";
 import {
   MOBILE_MEDIA_QUERY,
   MOBILE_STATE_ATTRIBUTE,
@@ -81,7 +82,7 @@ export function useMobileViewportHeight(isMobile: boolean): void {
       if (!viewport || !isEditableElement(document.activeElement)) {
         return false;
       }
-      return viewport.height * viewport.scale + 1 < window.innerHeight;
+      return isVisualViewportReduced(viewport, window.innerHeight, viewport.scale);
     };
 
     const sync = () => {
@@ -133,8 +134,7 @@ export function useMobileViewportHeight(isMobile: boolean): void {
     };
 
     scheduleSync();
-    viewport?.addEventListener("resize", scheduleSync);
-    viewport?.addEventListener("scroll", scheduleSync);
+    const stopObservingViewport = observeVisualViewport(viewport, scheduleSync);
     window.addEventListener("resize", scheduleSync);
     window.addEventListener("orientationchange", handleViewportTransition);
     document.addEventListener("focusin", handleViewportTransition);
@@ -147,8 +147,7 @@ export function useMobileViewportHeight(isMobile: boolean): void {
       for (const timer of timers) {
         clearTimeout(timer);
       }
-      viewport?.removeEventListener("resize", scheduleSync);
-      viewport?.removeEventListener("scroll", scheduleSync);
+      stopObservingViewport();
       window.removeEventListener("resize", scheduleSync);
       window.removeEventListener("orientationchange", handleViewportTransition);
       document.removeEventListener("focusin", handleViewportTransition);

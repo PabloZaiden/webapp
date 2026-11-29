@@ -48,6 +48,11 @@ twice without a distinct user-facing reason.
 
 ## Mobile breakpoint and viewport synchronization
 
+For content that must adapt to the software keyboard inside the shell, use
+`useVisualViewport` for the visible height and offset. Opt compact actions into
+`Button preserveFocus` when a pointer press must leave the current editor
+focused; keyboard focus and activation remain native.
+
 The mobile drawer applies at viewport widths of 800 CSS pixels or less. Above
 800px, the desktop sidebar and main content can be used together, including on
 compact wide displays with a lateral system area. Safe-area clearance remains

@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Badge, ContextMenu, formatStatusLabel, type ContextMenuPosition } from "./components";
 import { AnimatedList, Collapsible } from "./motion";
 import { routeToHash } from "./routing";
@@ -37,6 +37,29 @@ export function SidebarTree(props: SidebarTreeProps) {
   const routeKey = routeToHash(props.route);
   useEffect(() => setOpenSwipeId(null), [routeKey, props.searchActive]);
   return <SidebarTreeLevel {...props} openSwipeId={openSwipeId} setOpenSwipeId={setOpenSwipeId} />;
+}
+
+export function SidebarItemContent({ node, subtitle = node.subtitle, metadata }: {
+  node: SidebarNode;
+  subtitle?: ReactNode;
+  metadata?: ReactNode;
+}) {
+  const badgeLabel = node.badge ? formatStatusLabel(node.badge) : "";
+  const isTextBadge = node.badgeAppearance === "text";
+  return <>
+    <span>
+      <strong>{node.title}</strong>
+      {subtitle ? <small>{subtitle}</small> : null}
+      {metadata ? <span className="wapp-sidebar-item-metadata">{metadata}</span> : null}
+    </span>
+    {node.badge ? <Badge
+      variant={node.badgeVariant}
+      appearance={isTextBadge ? "text" : "pill"}
+      className={`wapp-sidebar-badge${isTextBadge ? " wapp-sidebar-badge-text" : ""}`}
+      title={badgeLabel}
+      aria-label={badgeLabel}
+    >{isTextBadge ? badgeLabel : " "}</Badge> : null}
+  </>;
 }
 
 type SidebarTreeLevelProps = SidebarTreeProps & {
@@ -100,8 +123,6 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         }
         const active = isNodeActive(node, route);
         const actions = node.contextActions ?? node.actions ?? [];
-        const badgeLabel = node.badge ? formatStatusLabel(node.badge) : "";
-        const isTextBadge = node.badgeAppearance === "text";
         const itemClassName = [
           "wapp-sidebar-item",
           active ? "active" : "",
@@ -132,28 +153,6 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
           onContextMenu: handleContextMenu,
           ...(active ? { "aria-current": "page" as const } : {}),
         };
-        const standardContent = (
-          <>
-            <span>
-              <strong>{node.title}</strong>
-              {node.subtitle ? <small>{node.subtitle}</small> : null}
-            </span>
-            {node.badge ? (
-              <Badge
-                variant={node.badgeVariant}
-                appearance={isTextBadge ? "text" : "pill"}
-                className={[
-                  "wapp-sidebar-badge",
-                  isTextBadge ? "wapp-sidebar-badge-text" : "",
-                ].filter(Boolean).join(" ")}
-                title={badgeLabel}
-                aria-label={badgeLabel}
-              >
-                {isTextBadge ? badgeLabel : " "}
-              </Badge>
-            ) : null}
-          </>
-        );
         const customContent = node.render?.({
           node,
           active,
@@ -164,7 +163,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
           toggleCollapsed: toggleNodeCollapsed,
           actions,
         });
-        const itemContent = customContent ?? standardContent;
+        const itemContent = customContent ?? <SidebarItemContent node={node} />;
         const itemButton = <button {...itemProps}>{itemContent}</button>;
         return (
           <div className={`wapp-sidebar-item-wrap ${hasToggleGutter ? "has-toggle-gutter" : ""}`} key={node.id} style={sidebarIndentStyle(level, parentKind)}>
