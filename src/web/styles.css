@@ -166,9 +166,10 @@ textarea::placeholder {
 }
 
 .wapp-sidebar {
-  flex: 0 0 18rem;
-  width: 18rem;
-  min-width: 18rem;
+  --wapp-sidebar-outer-width: calc(18rem + var(--wapp-safe-area-left));
+  flex: 0 0 var(--wapp-sidebar-outer-width);
+  width: var(--wapp-sidebar-outer-width);
+  min-width: var(--wapp-sidebar-outer-width);
   min-height: 0;
   height: var(--wapp-viewport-height);
   display: flex;
@@ -187,7 +188,7 @@ textarea::placeholder {
 }
 
 .wapp-shell.sidebar-collapsed .wapp-sidebar {
-  margin-left: -18rem;
+  margin-left: calc(-1 * var(--wapp-sidebar-outer-width));
   pointer-events: none;
 }
 
@@ -3364,8 +3365,8 @@ select.wapp-input,
   position: fixed;
   inset: 0 auto 0 0;
   z-index: 81;
-  width: min(18rem, 86vw);
-  min-width: min(18rem, 86vw);
+  width: min(var(--wapp-sidebar-outer-width), 86vw);
+  min-width: min(var(--wapp-sidebar-outer-width), 86vw);
   padding-left: var(--wapp-safe-area-left);
   margin-left: 0;
   transform: translateX(-100%);

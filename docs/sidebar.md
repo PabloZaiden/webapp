@@ -51,8 +51,10 @@ entrypoints and configure the server-side `web.icons` option described in
 All configured `topActions` render in array order. The action row wraps when
 needed instead of dropping actions or shrinking buttons. Settings and desktop
 collapse/uncollapse remain framework-owned, non-shrinking controls at the right
-of the row. The desktop collapse preference is persisted separately from
-per-node tree expansion state.
+of the row. A left system inset adds to the sidebar's outer width instead of
+taking space away from its controls. A mobile drawer still respects its
+viewport-width limit. The desktop collapse preference is persisted separately
+from per-node tree expansion state.
 
 `SidebarAction` supports optional controlled state for both top actions and
 inline section actions:
