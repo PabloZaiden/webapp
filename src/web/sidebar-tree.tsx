@@ -1,9 +1,9 @@
-import { useEffect, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type ComponentPropsWithoutRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { Badge, ContextMenu, formatStatusLabel, type ContextMenuPosition } from "./components";
 import { AnimatedList, Collapsible } from "./motion";
 import { routeToHash } from "./routing";
 import type { SidebarCollapsedState } from "./sidebar-state";
-import type { SidebarNode, WebAppRoute } from "./sidebar/types";
+import type { SidebarItemLayout, SidebarNode, WebAppRoute } from "./sidebar/types";
 import { SidebarSwipeActions } from "./sidebar/swipe-actions";
 
 type SidebarTreeParentKind = "root" | "section" | "item";
@@ -37,6 +37,20 @@ export function SidebarTree(props: SidebarTreeProps) {
   const routeKey = routeToHash(props.route);
   useEffect(() => setOpenSwipeId(null), [routeKey, props.searchActive]);
   return <SidebarTreeLevel {...props} openSwipeId={openSwipeId} setOpenSwipeId={setOpenSwipeId} />;
+}
+
+export function SidebarItemButton({ itemLayout, active, className, ...props }:
+  Omit<ComponentPropsWithoutRef<"button">, "type"> & {
+    itemLayout?: SidebarItemLayout;
+    active?: boolean;
+  }) {
+  const classes = [
+    "wapp-sidebar-item",
+    active ? "active" : "",
+    itemLayout === "subtitle-above-title" ? "wapp-sidebar-item-subtitle-above-title" : "",
+    className,
+  ].filter(Boolean).join(" ");
+  return <button aria-current={active ? "page" : undefined} {...props} type="button" className={classes} />;
 }
 
 export function SidebarItemContent({ node, subtitle = node.subtitle, metadata }: {
@@ -123,11 +137,6 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         }
         const active = isNodeActive(node, route);
         const actions = node.contextActions ?? node.actions ?? [];
-        const itemClassName = [
-          "wapp-sidebar-item",
-          active ? "active" : "",
-          node.itemLayout === "subtitle-above-title" ? "wapp-sidebar-item-subtitle-above-title" : "",
-        ].filter(Boolean).join(" ");
         const activate = () => {
           if (node.onActivate?.() === false) {
             return false;
@@ -146,13 +155,6 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
           event.preventDefault();
           setContextMenu({ position: { x: event.clientX, y: event.clientY }, nodeId: node.id });
         };
-        const itemProps = {
-          type: "button" as const,
-          className: itemClassName,
-          onClick: activate,
-          onContextMenu: handleContextMenu,
-          ...(active ? { "aria-current": "page" as const } : {}),
-        };
         const customContent = node.render?.({
           node,
           active,
@@ -164,7 +166,11 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
           actions,
         });
         const itemContent = customContent ?? <SidebarItemContent node={node} />;
-        const itemButton = <button {...itemProps}>{itemContent}</button>;
+        const itemButton = (
+          <SidebarItemButton itemLayout={node.itemLayout} active={active} onClick={activate} onContextMenu={handleContextMenu}>
+            {itemContent}
+          </SidebarItemButton>
+        );
         return (
           <div className={`wapp-sidebar-item-wrap ${hasToggleGutter ? "has-toggle-gutter" : ""}`} key={node.id} style={sidebarIndentStyle(level, parentKind)}>
             {hasChildren ? <button type="button" className="wapp-tree-toggle" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} disabled={searchActive} onClick={toggleNodeCollapsed}>{isCollapsed ? "▶" : "▼"}</button> : null}

@@ -285,6 +285,10 @@ title and badge; `itemLayout: "subtitle-above-title"` places the metadata
 below the title. Supply the content rather than styling the sidebar's
 internal grid.
 
+To display the same actionable row outside the sidebar tree, wrap the same
+content in `SidebarItemButton` with the node's `itemLayout`. The caller owns
+activation; tree actions and navigation are not attached outside the tree.
+
 ## Programmatic sidebar controls
 
 `WebAppRoot` exposes a typed controller ref for application shell integrations that
