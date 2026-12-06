@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { isDestructiveActionMenuItem, submitActionMenuForm } from "../action-menu-item";
 import { isTopmostOverlayElement } from "../overlay";
 import type { ActionMenuItem } from "./types";
@@ -15,17 +15,69 @@ type SwipeStart = {
 const DIRECTION_THRESHOLD = 8;
 const REVEAL_THRESHOLD = 48;
 
-export function SidebarSwipeActions({
+export interface SwipeActionsProps {
+  title: string;
+  actions: ActionMenuItem[];
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  className?: string;
+  children: ReactNode;
+}
+
+export function SwipeActions({
   title,
   actions,
   open,
   onOpenChange,
+  className,
+  children,
+}: SwipeActionsProps) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isControlled = open !== undefined;
+  const isOpen = isControlled ? open : uncontrolledOpen;
+  const setOpen = useCallback((nextOpen: boolean) => {
+    if (!isControlled) {
+      setUncontrolledOpen(nextOpen);
+    }
+    onOpenChange?.(nextOpen);
+  }, [isControlled, onOpenChange]);
+
+  useEffect(() => {
+    if (actions.length === 0 && isOpen) {
+      setOpen(false);
+    }
+  }, [actions.length, isOpen, setOpen]);
+
+  if (actions.length === 0) {
+    return <>{children}</>;
+  }
+
+  return (
+    <SwipeActionsRow
+      title={title}
+      actions={actions}
+      open={isOpen}
+      onOpenChange={setOpen}
+      className={className}
+    >
+      {children}
+    </SwipeActionsRow>
+  );
+}
+
+function SwipeActionsRow({
+  title,
+  actions,
+  open,
+  onOpenChange,
+  className,
   children,
 }: {
   title: string;
   actions: ActionMenuItem[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  className?: string;
   children: ReactNode;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
@@ -128,7 +180,7 @@ export function SidebarSwipeActions({
     ...actions.filter(isDestructiveActionMenuItem),
   ];
   return (
-    <div ref={rowRef} className="wapp-sidebar-swipe">
+    <div ref={rowRef} className={["wapp-sidebar-swipe", className].filter(Boolean).join(" ")}>
       <div
         ref={trayRef}
         className="wapp-sidebar-swipe-actions"

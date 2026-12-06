@@ -4,7 +4,7 @@ import { AnimatedList, Collapsible } from "./motion";
 import { routeToHash } from "./routing";
 import type { SidebarCollapsedState } from "./sidebar-state";
 import type { SidebarItemLayout, SidebarNode, WebAppRoute } from "./sidebar/types";
-import { SidebarSwipeActions } from "./sidebar/swipe-actions";
+import { SwipeActions } from "./sidebar/swipe-actions";
 
 type SidebarTreeParentKind = "root" | "section" | "item";
 
@@ -175,9 +175,9 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
           <div className={`wapp-sidebar-item-wrap ${hasToggleGutter ? "has-toggle-gutter" : ""}`} key={node.id} style={sidebarIndentStyle(level, parentKind)}>
             {hasChildren ? <button type="button" className="wapp-tree-toggle" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} disabled={searchActive} onClick={toggleNodeCollapsed}>{isCollapsed ? "▶" : "▼"}</button> : null}
             {node.swipeActions?.length ? (
-              <SidebarSwipeActions title={node.title} actions={node.swipeActions} open={openSwipeId === node.id} onOpenChange={(open) => setOpenSwipeId(open ? node.id : null)}>
+              <SwipeActions title={node.title} actions={node.swipeActions} open={openSwipeId === node.id} onOpenChange={(open) => setOpenSwipeId(open ? node.id : null)}>
                 {itemButton}
-              </SidebarSwipeActions>
+              </SwipeActions>
             ) : itemButton}
             {hasChildren ? (
               <Collapsible open={!isCollapsed} className="wapp-sidebar-children">

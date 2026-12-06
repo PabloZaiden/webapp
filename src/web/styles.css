@@ -1364,7 +1364,7 @@ textarea::placeholder {
 }
 
 .wapp-data-list-row-card + .wapp-data-list-row-card,
-.wapp-data-list-cards .wapp-data-list-row + .wapp-data-list-row {
+.wapp-data-list-cards :is(.wapp-data-list-row, .wapp-sidebar-swipe) + :is(.wapp-data-list-row, .wapp-sidebar-swipe) {
   margin-top: 0.5rem;
   border-top: 1px solid transparent;
 }
