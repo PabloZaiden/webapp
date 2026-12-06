@@ -20,6 +20,7 @@ export * from "./runtime";
 export { ResourceImage } from "./resource-image";
 export * from "./sidebar/types";
 export { SidebarItemButton, SidebarItemContent } from "./sidebar-tree";
+export { SwipeActions, type SwipeActionsProps } from "./sidebar/swipe-actions";
 export * from "./realtime/useRealtime";
 export { useToast } from "./toast";
 export type { Toast, ToastId, ToastOptions, ToastService, ToastShowOptions, ToastVariant } from "./toast";
