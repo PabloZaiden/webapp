@@ -1363,8 +1363,10 @@ textarea::placeholder {
   padding-block: 0.625rem;
 }
 
-.wapp-data-list-row-card + .wapp-data-list-row-card,
-.wapp-data-list-cards :is(.wapp-data-list-row, .wapp-sidebar-swipe) + :is(.wapp-data-list-row, .wapp-sidebar-swipe) {
+:is(.wapp-data-list-row-card, .wapp-sidebar-swipe:has(.wapp-data-list-row-card))
+  + :is(.wapp-data-list-row-card, .wapp-sidebar-swipe:has(.wapp-data-list-row-card)),
+.wapp-data-list-cards :is(.wapp-data-list-row, .wapp-sidebar-swipe)
+  + :is(.wapp-data-list-row, .wapp-sidebar-swipe) {
   margin-top: 0.5rem;
   border-top: 1px solid transparent;
 }

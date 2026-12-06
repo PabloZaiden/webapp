@@ -179,7 +179,9 @@ node's current swipe actions, without persisting callbacks.
 To expose the same left-swipe tray on list rows outside the sidebar tree, wrap
 the row in `SwipeActions` with `title`, `actions`, and optional controlled
 `open`/`onOpenChange` state so a list keeps at most one tray open. When
-`actions` is empty, `SwipeActions` renders its children unchanged.
+`actions` is empty, `SwipeActions` disables swipe behavior and omits the action
+tray while keeping its wrapper and children mounted (preserving `AnimatedList`
+classes and child state).
 
 ### Fixed bottom content
 
