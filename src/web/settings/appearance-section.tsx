@@ -16,6 +16,7 @@ function ThemePreview({ theme, dark }: { theme: AppearanceTheme; dark: boolean }
   const surface = colors?.["--wapp-surface"] ?? (dark ? "#171717" : "#ffffff");
   const muted = colors?.["--wapp-muted"] ?? (dark ? "#a3a3a3" : "#4b5563");
   const sidebarOutline = colors?.["--wapp-sidebar-outline-width"];
+  const sidebarRadius = colors?.["--wapp-sidebar-radius"];
   return <span className="wapp-theme-preview" aria-hidden="true" style={{
     background: colors?.["--wapp-content-bg"] ?? (dark ? "#0d0d0d" : "#f9fafb"),
     borderRadius: colors?.["--wapp-panel-radius"] ?? "12px",
@@ -23,8 +24,9 @@ function ThemePreview({ theme, dark }: { theme: AppearanceTheme; dark: boolean }
   }}>
     <span className="wapp-theme-preview-sidebar" style={{
       background: colors?.["--wapp-sidebar-bg"] ?? surface,
-      borderRadius: colors?.["--wapp-sidebar-radius"],
+      borderRadius: sidebarRadius ? `0 ${sidebarRadius} ${sidebarRadius} 0` : undefined,
       border: sidebarOutline ? `${sidebarOutline} solid ${colors?.["--wapp-border-soft"] ?? muted}` : undefined,
+      borderLeftWidth: sidebarOutline ? 0 : undefined,
     }}>
       <i style={{ background: colors?.["--wapp-primary"] ?? muted }} />
       <i style={{ background: colors?.["--wapp-sidebar-active-bg"] ?? muted }} />

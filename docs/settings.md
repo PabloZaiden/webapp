@@ -111,9 +111,10 @@ The root's public `data-wapp-themed` attribute is present while a custom style
 is mounted. Applications may use it to opt their own content into themed
 colors; shell geometry remains framework-owned. Use sidebar/content surface,
 radius and border-width tokens instead of selecting shell nodes. Use
-`--wapp-sidebar-radius` to round the sidebar and `--wapp-sidebar-outline-width`
-to border all four sides. The outline width overrides the right-edge-only
-`--wapp-sidebar-border-width` when supplied.
+`--wapp-sidebar-radius` to round the sidebar's inner (right) corners and
+`--wapp-sidebar-outline-width` to border its top, right, and bottom edges
+while keeping the left screen edge flush. The outline width overrides the
+right-edge-only `--wapp-sidebar-border-width` when supplied.
 Mount only one active appearance or `ThemeStyles` instance per app.
 
 `useLogLevel()` reflects the supplied runtime's level and optional environment
