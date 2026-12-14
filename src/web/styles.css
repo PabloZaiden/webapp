@@ -187,6 +187,7 @@ textarea::placeholder {
   border-radius: 0px var(--wapp-sidebar-radius, 0px) var(--wapp-sidebar-radius, 0px) 0px;
   background: var(--wapp-sidebar-bg);
   color: var(--wapp-sidebar-text);
+  outline: none;
   margin-left: 0;
   transition: margin-left var(--wapp-motion-normal) var(--wapp-motion-ease);
 }
