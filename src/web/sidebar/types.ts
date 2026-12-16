@@ -61,9 +61,11 @@ export interface SidebarTab {
 export type ActionMenuItem = {
   id?: string;
   label: string;
+  icon?: ReactNode;
   systemImage?: string;
   group?: string;
   groupLabel?: string;
+  quick?: boolean;
   disabled?: boolean;
   destructive?: boolean;
 } & (

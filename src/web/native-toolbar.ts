@@ -12,6 +12,7 @@ export interface NativeToolbarItem {
   imageURL?: string;
   group?: string;
   groupLabel?: string;
+  quick?: boolean;
   disabled: boolean;
   active: boolean;
   busy: boolean;
@@ -82,6 +83,7 @@ export function nativeMenuAction(item: ActionMenuItem & { loading?: boolean }, i
     id, label: item.label, systemImage: item.systemImage,
     ...(group ? { group } : {}),
     ...(groupLabel ? { groupLabel } : {}),
+    ...(item.quick ? { quick: true } : {}),
     disabled: item.disabled === true, active: false, busy: item.loading === true,
     destructive: isDestructiveActionMenuItem(item),
     invoke: () => {

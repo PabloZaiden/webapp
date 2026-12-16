@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { getActionMenuSectionLabel, partitionActionMenuItems } from "../src/web/action-menu-item";
+import { getActionMenuSectionLabel, partitionActionMenuItems, splitQuickActionMenuItems } from "../src/web/action-menu-item";
 import { prepareNativeContextMenu } from "../src/web/native-context-menu";
 import { nativeMenuAction } from "../src/web/native-toolbar";
 import type { ActionMenuItem } from "../src/web/sidebar/types";
@@ -84,5 +84,38 @@ describe("action menu grouping and native context menu preparation", () => {
     expect(getActionMenuSectionLabel([
       { id: "delete", label: "Delete", groupLabel: "Danger", destructive: true },
     ])).toBeUndefined();
+  });
+
+  test("merges non-contiguous items sharing a group key and splits quick action rows when 2+ items qualify", () => {
+    const items: ActionMenuItem[] = [
+      { id: "nav", label: "Go to workspace", group: "navigate", onAction: noop },
+      { id: "rename", label: "Rename", group: "manage", onAction: noop },
+      { id: "activity", label: "Activity", group: "inspect", quick: true, onAction: noop },
+      { id: "plan", label: "Plan", group: "inspect", onAction: noop },
+      { id: "pin", label: "Pin to sidebar", group: "manage", onAction: noop },
+      { id: "delete", label: "Delete", destructive: true, quick: true, onAction: noop },
+    ];
+
+    const split = splitQuickActionMenuItems(items);
+    expect(split.quick.map((item) => item.id)).toEqual(["activity", "delete"]);
+    expect(partitionActionMenuItems(split.rest).map((s) => s.map((i) => i.id))).toEqual([
+      ["nav"],
+      ["rename", "pin"],
+      ["plan"],
+    ]);
+
+    const singleQuick = splitQuickActionMenuItems([
+      { id: "only", label: "Only", quick: true, onAction: noop },
+      { id: "other", label: "Other", onAction: noop },
+    ]);
+    expect(singleQuick.quick).toEqual([]);
+    expect(singleQuick.rest.map((item) => item.id)).toEqual(["only", "other"]);
+
+    const quickNative = nativeMenuAction(
+      { id: "delete", label: "Delete", systemImage: "trash", quick: true, destructive: true, onAction: noop },
+      "menu:delete:0",
+    );
+    expect(quickNative.quick).toBe(true);
+    expect(quickNative.destructive).toBe(true);
   });
 });

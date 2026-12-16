@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/types";
 import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
 import { isTopmostOverlayElement, useOverlayLifecycle } from "../overlay";
-import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, submitActionMenuForm } from "../action-menu-item";
+import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, splitQuickActionMenuItems, submitActionMenuForm } from "../action-menu-item";
 import { invokeActionMenuItem, prepareNativeContextMenu } from "../native-context-menu";
 import { log } from "../logger";
 import { FocusPreservingButton } from "./focus-preserving-button";
@@ -1223,9 +1223,43 @@ function hiddenMenuStyle(position: ContextMenuPosition): CSSProperties {
 }
 
 function ActionMenuItems({ items, onItemClick }: { items: ActionMenuItem[]; onItemClick: (item: ActionMenuItem) => void }) {
-  const sections = partitionActionMenuItems(items);
+  const { quick, rest } = splitQuickActionMenuItems(items);
+  const sections = partitionActionMenuItems(rest);
+  const handleItemClick = (event: ReactMouseEvent<HTMLButtonElement>, item: ActionMenuItem) => {
+    if (item.form !== undefined) {
+      event.preventDefault();
+      submitActionMenuForm(item, event.currentTarget);
+    }
+    onItemClick(item);
+  };
   return (
     <div className="wapp-action-menu-items">
+      {quick.length > 0 ? (
+        <>
+          <div
+            className="wapp-action-menu-quick-row"
+            role="group"
+            style={{ gridTemplateColumns: `repeat(${quick.length}, minmax(0, 1fr))` }}
+          >
+            {quick.map((item, itemIndex) => (
+              <button
+                type={item.form !== undefined ? "submit" : "button"}
+                form={item.form}
+                role="menuitem"
+                data-action-id={item.id}
+                key={item.id ?? `quick:${item.label}:${itemIndex}`}
+                disabled={item.disabled}
+                className={`wapp-action-menu-quick-item ${isDestructiveActionMenuItem(item) ? "danger" : ""}`}
+                onClick={(event) => handleItemClick(event, item)}
+              >
+                {item.icon ? <span className="wapp-action-menu-quick-icon" aria-hidden="true">{item.icon}</span> : null}
+                <span className="wapp-action-menu-quick-label">{item.label}</span>
+              </button>
+            ))}
+          </div>
+          {sections.length > 0 ? <div className="wapp-action-menu-separator" role="separator" /> : null}
+        </>
+      ) : null}
       {sections.map((section, sectionIndex) => {
         const sectionLabel = getActionMenuSectionLabel(section);
         return (
@@ -1245,13 +1279,7 @@ function ActionMenuItems({ items, onItemClick }: { items: ActionMenuItem[]; onIt
                 key={item.id ?? `${item.label}:${sectionIndex}:${itemIndex}`}
                 disabled={item.disabled}
                 className={`wapp-action-menu-item ${isDestructiveActionMenuItem(item) ? "danger" : ""}`}
-                onClick={(event) => {
-                  if (item.form !== undefined) {
-                    event.preventDefault();
-                    submitActionMenuForm(item, event.currentTarget);
-                  }
-                  onItemClick(item);
-                }}
+                onClick={(event) => handleItemClick(event, item)}
               >
                 {item.label}
               </button>

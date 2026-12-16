@@ -22,20 +22,43 @@ export function getActionMenuSectionLabel(
   return undefined;
 }
 
+export function splitQuickActionMenuItems<T extends Pick<ActionMenuItem, "quick">>(
+  items: readonly T[],
+): { quick: T[]; rest: T[] } {
+  const quick = items.filter((item) => item.quick === true);
+  if (quick.length < 2) {
+    return { quick: [], rest: [...items] };
+  }
+  return {
+    quick,
+    rest: items.filter((item) => item.quick !== true),
+  };
+}
+
 export function partitionActionMenuItems<T extends Pick<ActionMenuItem, "id" | "label" | "destructive" | "group">>(
   items: readonly T[],
 ): T[][] {
   const nonDestructive = items.filter((item) => !isDestructiveActionMenuItem(item));
   const destructive = items.filter((item) => isDestructiveActionMenuItem(item));
   const sections: T[][] = [];
-  let currentGroup: string | undefined;
+  const groupIndices = new Map<string, number>();
+  let lastWasUngrouped = false;
   for (const item of nonDestructive) {
     const group = normalizeActionMenuGroup(item.group);
-    if (sections.length === 0 || group !== currentGroup) {
-      sections.push([item]);
-      currentGroup = group;
-    } else {
+    if (group !== undefined) {
+      const existingIndex = groupIndices.get(group);
+      if (existingIndex !== undefined) {
+        sections[existingIndex]!.push(item);
+      } else {
+        groupIndices.set(group, sections.length);
+        sections.push([item]);
+      }
+      lastWasUngrouped = false;
+    } else if (lastWasUngrouped && sections.length > 0) {
       sections[sections.length - 1]!.push(item);
+    } else {
+      sections.push([item]);
+      lastWasUngrouped = true;
     }
   }
   if (destructive.length > 0) {

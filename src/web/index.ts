@@ -50,4 +50,4 @@ export { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 export type { ThemePreference } from "../contracts";
 export type { NativeToolbarHost, NativeToolbarItem, NativeToolbarSnapshot, NativeToolbarLayout } from "./native-toolbar";
 export type { NativeContextMenuHost, NativeContextMenuItem, NativeContextMenuRequest } from "./native-context-menu";
-export { getActionMenuSectionLabel, partitionActionMenuItems } from "./action-menu-item";
+export { getActionMenuSectionLabel, partitionActionMenuItems, splitQuickActionMenuItems } from "./action-menu-item";
