@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { partitionActionMenuItems } from "../src/web/action-menu-item";
+import { getActionMenuSectionLabel, partitionActionMenuItems } from "../src/web/action-menu-item";
 import { prepareNativeContextMenu } from "../src/web/native-context-menu";
 import { nativeMenuAction } from "../src/web/native-toolbar";
 import type { ActionMenuItem } from "../src/web/sidebar/types";
@@ -68,12 +68,21 @@ describe("action menu grouping and native context menu preparation", () => {
     expect(prepared.itemsById.get("delete")?.label).toBe("Delete");
   });
 
-  test("preserves normalized group on nativeMenuAction", () => {
+  test("preserves normalized group and groupLabel on nativeMenuAction and resolves section labels", () => {
     const action = nativeMenuAction(
-      { id: "rename", label: "Rename", systemImage: "pencil", group: " manage ", onAction: noop },
+      { id: "rename", label: "Rename", systemImage: "pencil", group: " manage ", groupLabel: " Manage ", onAction: noop },
       "page.menu.rename",
     );
     expect(action.group).toBe("manage");
+    expect(action.groupLabel).toBe("Manage");
     expect(action.destructive).toBe(false);
+
+    expect(getActionMenuSectionLabel([
+      { id: "a", label: "A" },
+      { id: "b", label: "B", groupLabel: " Manage " },
+    ])).toBe("Manage");
+    expect(getActionMenuSectionLabel([
+      { id: "delete", label: "Delete", groupLabel: "Danger", destructive: true },
+    ])).toBeUndefined();
   });
 });

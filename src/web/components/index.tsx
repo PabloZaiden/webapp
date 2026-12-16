@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/types";
 import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
 import { isTopmostOverlayElement, useOverlayLifecycle } from "../overlay";
-import { isDestructiveActionMenuItem, partitionActionMenuItems, submitActionMenuForm } from "../action-menu-item";
+import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, submitActionMenuForm } from "../action-menu-item";
 import { invokeActionMenuItem, prepareNativeContextMenu } from "../native-context-menu";
 import { log } from "../logger";
 import { FocusPreservingButton } from "./focus-preserving-button";
@@ -1226,31 +1226,39 @@ function ActionMenuItems({ items, onItemClick }: { items: ActionMenuItem[]; onIt
   const sections = partitionActionMenuItems(items);
   return (
     <div className="wapp-action-menu-items">
-      {sections.map((section, sectionIndex) => (
-        <Fragment key={sectionIndex}>
-          {sectionIndex > 0 ? <div className="wapp-action-menu-separator" role="separator" /> : null}
-          {section.map((item, itemIndex) => (
-            <button
-              type={item.form !== undefined ? "submit" : "button"}
-              form={item.form}
-              role="menuitem"
-              data-action-id={item.id}
-              key={item.id ?? `${item.label}:${sectionIndex}:${itemIndex}`}
-              disabled={item.disabled}
-              className={`wapp-action-menu-item ${isDestructiveActionMenuItem(item) ? "danger" : ""}`}
-              onClick={(event) => {
-                if (item.form !== undefined) {
-                  event.preventDefault();
-                  submitActionMenuForm(item, event.currentTarget);
-                }
-                onItemClick(item);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
-        </Fragment>
-      ))}
+      {sections.map((section, sectionIndex) => {
+        const sectionLabel = getActionMenuSectionLabel(section);
+        return (
+          <Fragment key={sectionIndex}>
+            {sectionIndex > 0 ? <div className="wapp-action-menu-separator" role="separator" /> : null}
+            {sectionLabel ? (
+              <div className="wapp-action-menu-section-label" role="presentation">
+                {sectionLabel}
+              </div>
+            ) : null}
+            {section.map((item, itemIndex) => (
+              <button
+                type={item.form !== undefined ? "submit" : "button"}
+                form={item.form}
+                role="menuitem"
+                data-action-id={item.id}
+                key={item.id ?? `${item.label}:${sectionIndex}:${itemIndex}`}
+                disabled={item.disabled}
+                className={`wapp-action-menu-item ${isDestructiveActionMenuItem(item) ? "danger" : ""}`}
+                onClick={(event) => {
+                  if (item.form !== undefined) {
+                    event.preventDefault();
+                    submitActionMenuForm(item, event.currentTarget);
+                  }
+                  onItemClick(item);
+                }}
+              >
+                {item.label}
+              </button>
+            ))}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }

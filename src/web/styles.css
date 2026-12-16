@@ -1836,6 +1836,19 @@ textarea::placeholder {
   background: var(--wapp-border-soft, rgb(255 255 255 / 0.1));
 }
 
+.wapp-action-menu-section-label {
+  padding: 0.375rem 0.75rem 0.1875rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  color: var(--wapp-text-muted, #6b7280);
+  user-select: none;
+}
+
+:root.dark .wapp-action-menu-section-label {
+  color: var(--wapp-text-muted, #9ca3af);
+}
+
 .wapp-action-menu-item {
   display: flex;
   width: 100%;

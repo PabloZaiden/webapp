@@ -9,6 +9,19 @@ export function normalizeActionMenuGroup(group: string | undefined): string | un
   return trimmed ? trimmed : undefined;
 }
 
+export function getActionMenuSectionLabel(
+  section: readonly Pick<ActionMenuItem, "id" | "label" | "destructive" | "groupLabel">[],
+): string | undefined {
+  if (section.length === 0 || section.some((item) => isDestructiveActionMenuItem(item))) {
+    return undefined;
+  }
+  for (const item of section) {
+    const label = normalizeActionMenuGroup(item.groupLabel);
+    if (label) return label;
+  }
+  return undefined;
+}
+
 export function partitionActionMenuItems<T extends Pick<ActionMenuItem, "id" | "label" | "destructive" | "group">>(
   items: readonly T[],
 ): T[][] {

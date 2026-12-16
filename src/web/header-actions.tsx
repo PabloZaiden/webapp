@@ -67,6 +67,7 @@ function sameActionMenuShape(first: ActionMenuItem[], second: ActionMenuItem[]):
       && item.label === other.label
       && item.systemImage === other.systemImage
       && item.group === other.group
+      && item.groupLabel === other.groupLabel
       && item.form === other.form
       && item.disabled === other.disabled
       && item.destructive === other.destructive;

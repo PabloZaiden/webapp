@@ -6,6 +6,7 @@ export interface NativeContextMenuItem {
   label: string;
   systemImage?: string;
   group?: string;
+  groupLabel?: string;
   disabled: boolean;
   destructive: boolean;
 }
@@ -51,11 +52,13 @@ export function prepareNativeContextMenu(
     usedIds.add(id);
     itemsById.set(id, item);
     const group = normalizeActionMenuGroup(item.group);
+    const groupLabel = normalizeActionMenuGroup(item.groupLabel);
     return {
       id,
       label: item.label,
       ...(item.systemImage ? { systemImage: item.systemImage } : {}),
       ...(group ? { group } : {}),
+      ...(groupLabel ? { groupLabel } : {}),
       disabled: item.disabled === true,
       destructive: isDestructiveActionMenuItem(item),
     };

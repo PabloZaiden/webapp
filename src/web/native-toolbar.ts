@@ -11,6 +11,7 @@ export interface NativeToolbarItem {
   systemImage?: string;
   imageURL?: string;
   group?: string;
+  groupLabel?: string;
   disabled: boolean;
   active: boolean;
   busy: boolean;
@@ -76,9 +77,11 @@ function publishToolbar(host: NativeToolbarHost, snapshot: NativeToolbarSnapshot
 
 export function nativeMenuAction(item: ActionMenuItem & { loading?: boolean }, id: string): NativeToolbarAction {
   const group = normalizeActionMenuGroup(item.group);
+  const groupLabel = normalizeActionMenuGroup(item.groupLabel);
   return {
     id, label: item.label, systemImage: item.systemImage,
     ...(group ? { group } : {}),
+    ...(groupLabel ? { groupLabel } : {}),
     disabled: item.disabled === true, active: false, busy: item.loading === true,
     destructive: isDestructiveActionMenuItem(item),
     invoke: () => {
