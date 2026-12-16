@@ -1,0 +1,79 @@
+import { describe, expect, test } from "bun:test";
+import { partitionActionMenuItems } from "../src/web/action-menu-item";
+import { prepareNativeContextMenu } from "../src/web/native-context-menu";
+import { nativeMenuAction } from "../src/web/native-toolbar";
+import type { ActionMenuItem } from "../src/web/sidebar/types";
+
+const noop = () => {};
+
+describe("action menu grouping and native context menu preparation", () => {
+  test("partitions items by contiguous group and moves destructive items into the final section", () => {
+    const items: ActionMenuItem[] = [
+      { id: "delete", label: "Delete", destructive: true, onAction: noop },
+      { id: "plan", label: "Plan", group: "inspect", onAction: noop },
+      { id: "diff", label: "Diff", group: " inspect ", onAction: noop },
+      { id: "workspace", label: "Go to workspace", group: "navigate", onAction: noop },
+      { id: "rename", label: "Rename", group: "manage", onAction: noop },
+      { id: "pin", label: "Pin to sidebar", group: "manage", onAction: noop },
+      { id: "purge", label: "Purge runs", destructive: true, onAction: noop },
+    ];
+
+    const sections = partitionActionMenuItems(items);
+    expect(sections.map((section) => section.map((item) => item.id))).toEqual([
+      ["plan", "diff"],
+      ["workspace"],
+      ["rename", "pin"],
+      ["delete", "purge"],
+    ]);
+  });
+
+  test("keeps ungrouped non-destructive items in one section and separates destructive items", () => {
+    const items: ActionMenuItem[] = [
+      { id: "a", label: "Open", onAction: noop },
+      { id: "b", label: "Rename", group: "   ", onAction: noop },
+      { id: "c", label: "Delete permanently", onAction: noop },
+    ];
+
+    const sections = partitionActionMenuItems(items);
+    expect(sections.map((section) => section.map((item) => item.id))).toEqual([
+      ["a", "b"],
+      ["c"],
+    ]);
+  });
+
+  test("prepares native context menu request with stable unique IDs and normalized groups", () => {
+    const items: ActionMenuItem[] = [
+      { id: "delete", label: "Delete", systemImage: "trash", destructive: true, onAction: noop },
+      { id: "open", label: "Open", systemImage: "doc", group: "inspect", onAction: noop },
+      { id: "open", label: "Open copy", group: "inspect", disabled: true, onAction: noop },
+      { label: "Fallback", group: "manage", onAction: noop },
+    ];
+
+    const prepared = prepareNativeContextMenu(items, { x: 120, y: 240 }, "Sidebar item actions");
+    expect(prepared.request).toEqual({
+      version: 1,
+      x: 120,
+      y: 240,
+      ariaLabel: "Sidebar item actions",
+      items: [
+        { id: "open", label: "Open", systemImage: "doc", group: "inspect", disabled: false, destructive: false },
+        { id: "open:1", label: "Open copy", group: "inspect", disabled: true, destructive: false },
+        { id: "action-2", label: "Fallback", group: "manage", disabled: false, destructive: false },
+        { id: "delete", label: "Delete", systemImage: "trash", disabled: false, destructive: true },
+      ],
+    });
+    expect(prepared.itemsById.get("open")?.label).toBe("Open");
+    expect(prepared.itemsById.get("open:1")?.label).toBe("Open copy");
+    expect(prepared.itemsById.get("action-2")?.label).toBe("Fallback");
+    expect(prepared.itemsById.get("delete")?.label).toBe("Delete");
+  });
+
+  test("preserves normalized group on nativeMenuAction", () => {
+    const action = nativeMenuAction(
+      { id: "rename", label: "Rename", systemImage: "pencil", group: " manage ", onAction: noop },
+      "page.menu.rename",
+    );
+    expect(action.group).toBe("manage");
+    expect(action.destructive).toBe(false);
+  });
+});

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState, type RefObject } from "react";
 import type { ThemePreference } from "../contracts";
-import { isDestructiveActionMenuItem, submitActionMenuForm } from "./action-menu-item";
+import { isDestructiveActionMenuItem, normalizeActionMenuGroup, partitionActionMenuItems, submitActionMenuForm } from "./action-menu-item";
 import type { ActionMenuItem } from "./sidebar/types";
 import { useToast } from "./toast";
 import { useBlockingOverlay } from "./overlay";
@@ -10,6 +10,7 @@ export interface NativeToolbarItem {
   label: string;
   systemImage?: string;
   imageURL?: string;
+  group?: string;
   disabled: boolean;
   active: boolean;
   busy: boolean;
@@ -74,8 +75,10 @@ function publishToolbar(host: NativeToolbarHost, snapshot: NativeToolbarSnapshot
 }
 
 export function nativeMenuAction(item: ActionMenuItem & { loading?: boolean }, id: string): NativeToolbarAction {
+  const group = normalizeActionMenuGroup(item.group);
   return {
     id, label: item.label, systemImage: item.systemImage,
+    ...(group ? { group } : {}),
     disabled: item.disabled === true, active: false, busy: item.loading === true,
     destructive: isDestructiveActionMenuItem(item),
     invoke: () => {
@@ -113,7 +116,7 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   const snapshot: NativeToolbarSnapshot = {
     version: 1, scope, theme,
     sidebar: describe(sidebar), primary: describe(primary),
-    menu: describe([...menu.filter((item) => !item.destructive), ...menu.filter((item) => item.destructive)]),
+    menu: describe(partitionActionMenuItems(menu).flat()),
   };
   const currentSnapshot = useRef(snapshot);
   currentSnapshot.current = snapshot;

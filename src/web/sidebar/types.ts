@@ -62,6 +62,7 @@ export type ActionMenuItem = {
   id?: string;
   label: string;
   systemImage?: string;
+  group?: string;
   disabled?: boolean;
   destructive?: boolean;
 } & (

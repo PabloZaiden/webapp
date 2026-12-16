@@ -1826,6 +1826,16 @@ textarea::placeholder {
   padding: 0.25rem 0;
 }
 
+.wapp-action-menu-separator {
+  height: 1px;
+  margin: 0.25rem 0;
+  background: var(--wapp-border-soft, rgb(0 0 0 / 0.08));
+}
+
+:root.dark .wapp-action-menu-separator {
+  background: var(--wapp-border-soft, rgb(255 255 255 / 0.1));
+}
+
 .wapp-action-menu-item {
   display: flex;
   width: 100%;

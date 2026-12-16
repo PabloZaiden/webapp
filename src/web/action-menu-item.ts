@@ -1,7 +1,34 @@
 import type { ActionMenuItem } from "./sidebar/types";
 
-export function isDestructiveActionMenuItem(item: ActionMenuItem): boolean {
+export function isDestructiveActionMenuItem(item: Pick<ActionMenuItem, "id" | "label" | "destructive">): boolean {
   return item.destructive === true || item.id?.toLowerCase().includes("delete") === true || item.label.toLowerCase().includes("delete");
+}
+
+export function normalizeActionMenuGroup(group: string | undefined): string | undefined {
+  const trimmed = group?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+export function partitionActionMenuItems<T extends Pick<ActionMenuItem, "id" | "label" | "destructive" | "group">>(
+  items: readonly T[],
+): T[][] {
+  const nonDestructive = items.filter((item) => !isDestructiveActionMenuItem(item));
+  const destructive = items.filter((item) => isDestructiveActionMenuItem(item));
+  const sections: T[][] = [];
+  let currentGroup: string | undefined;
+  for (const item of nonDestructive) {
+    const group = normalizeActionMenuGroup(item.group);
+    if (sections.length === 0 || group !== currentGroup) {
+      sections.push([item]);
+      currentGroup = group;
+    } else {
+      sections[sections.length - 1]!.push(item);
+    }
+  }
+  if (destructive.length > 0) {
+    sections.push(destructive);
+  }
+  return sections;
 }
 
 export function submitActionMenuForm(item: ActionMenuItem, submitter?: HTMLButtonElement): void {
