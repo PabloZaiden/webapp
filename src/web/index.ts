@@ -49,3 +49,5 @@ export { createLogger, getLogLevel, setLogLevel, log } from "./logger";
 export { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 export type { ThemePreference } from "../contracts";
 export type { NativeToolbarHost, NativeToolbarItem, NativeToolbarSnapshot, NativeToolbarLayout } from "./native-toolbar";
+export type { NativeContextMenuHost, NativeContextMenuItem, NativeContextMenuRequest } from "./native-context-menu";
+export { getActionMenuSectionLabel, partitionActionMenuItems, splitQuickActionMenuItems } from "./action-menu-item";

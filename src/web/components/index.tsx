@@ -1,9 +1,15 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/types";
 import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
 import { isTopmostOverlayElement, useOverlayLifecycle } from "../overlay";
-import { isDestructiveActionMenuItem, submitActionMenuForm } from "../action-menu-item";
+import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, splitQuickActionMenuItems, submitActionMenuForm } from "../action-menu-item";
+import {
+  invokeActionMenuItem,
+  prepareNativeContextMenu,
+  resolveNativeContextMenuSelection,
+} from "../native-context-menu";
+import { log } from "../logger";
 import { FocusPreservingButton } from "./focus-preserving-button";
 export { FocusPreservingButton } from "./focus-preserving-button";
 
@@ -1221,32 +1227,70 @@ function hiddenMenuStyle(position: ContextMenuPosition): CSSProperties {
 }
 
 function ActionMenuItems({ items, onItemClick }: { items: ActionMenuItem[]; onItemClick: (item: ActionMenuItem) => void }) {
-  const orderedItems = [
-    ...items.filter((item) => !isDestructiveActionMenuItem(item)),
-    ...items.filter(isDestructiveActionMenuItem),
-  ];
+  const { quick, rest } = splitQuickActionMenuItems(items);
+  const sections = partitionActionMenuItems(rest);
+  const handleItemClick = (event: ReactMouseEvent<HTMLButtonElement>, item: ActionMenuItem) => {
+    if (item.form !== undefined) {
+      event.preventDefault();
+      submitActionMenuForm(item, event.currentTarget);
+    }
+    onItemClick(item);
+  };
   return (
     <div className="wapp-action-menu-items">
-      {orderedItems.map((item, index) => (
-        <button
-          type={item.form !== undefined ? "submit" : "button"}
-          form={item.form}
-          role="menuitem"
-          data-action-id={item.id}
-          key={item.id ?? `${item.label}:${index}`}
-          disabled={item.disabled}
-          className={`wapp-action-menu-item ${isDestructiveActionMenuItem(item) ? "danger" : ""}`}
-          onClick={(event) => {
-            if (item.form !== undefined) {
-              event.preventDefault();
-              submitActionMenuForm(item, event.currentTarget);
-            }
-            onItemClick(item);
-          }}
-        >
-          {item.label}
-        </button>
-      ))}
+      {quick.length > 0 ? (
+        <>
+          <div
+            className="wapp-action-menu-quick-row"
+            role="group"
+            style={{ gridTemplateColumns: `repeat(${quick.length}, minmax(0, 1fr))` }}
+          >
+            {quick.map((item, itemIndex) => (
+              <button
+                type={item.form !== undefined ? "submit" : "button"}
+                form={item.form}
+                role="menuitem"
+                data-action-id={item.id}
+                key={item.id ?? `quick:${item.label}:${itemIndex}`}
+                disabled={item.disabled}
+                className={`wapp-action-menu-quick-item ${isDestructiveActionMenuItem(item) ? "danger" : ""}`}
+                onClick={(event) => handleItemClick(event, item)}
+              >
+                {item.icon ? <span className="wapp-action-menu-quick-icon" aria-hidden="true">{item.icon}</span> : null}
+                <span className="wapp-action-menu-quick-label">{item.label}</span>
+              </button>
+            ))}
+          </div>
+          {sections.length > 0 ? <div className="wapp-action-menu-separator" role="separator" /> : null}
+        </>
+      ) : null}
+      {sections.map((section, sectionIndex) => {
+        const sectionLabel = getActionMenuSectionLabel(section);
+        return (
+          <Fragment key={sectionIndex}>
+            {sectionIndex > 0 ? <div className="wapp-action-menu-separator" role="separator" /> : null}
+            {sectionLabel ? (
+              <div className="wapp-action-menu-section-label" role="presentation">
+                {sectionLabel}
+              </div>
+            ) : null}
+            {section.map((item, itemIndex) => (
+              <button
+                type={item.form !== undefined ? "submit" : "button"}
+                form={item.form}
+                role="menuitem"
+                data-action-id={item.id}
+                key={item.id ?? `${item.label}:${sectionIndex}:${itemIndex}`}
+                disabled={item.disabled}
+                className={`wapp-action-menu-item ${isDestructiveActionMenuItem(item) ? "danger" : ""}`}
+                onClick={(event) => handleItemClick(event, item)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
@@ -1359,16 +1403,60 @@ export function ContextMenu({
   onClose: () => void;
   ariaLabel?: string;
 }) {
-  const menuRef = useRef<HTMLDivElement>(null);
-  const presence = usePresence(Boolean(position));
-  const [renderPosition, setRenderPosition] = useState(position);
-  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(position ? hiddenMenuStyle(position) : null);
+  const nativeHost = typeof window === "undefined" ? undefined : window.webappNativeContextMenu;
+  const [nativeFallbackPosition, setNativeFallbackPosition] = useState<ContextMenuPosition | null>(null);
+  const useWebMenu = !nativeHost || (position !== null && nativeFallbackPosition === position);
+  const webPosition = useWebMenu ? position : null;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const ariaLabelRef = useRef(ariaLabel);
+  ariaLabelRef.current = ariaLabel;
 
   useEffect(() => {
-    if (position) {
-      setRenderPosition(position);
+    if (!position) {
+      setNativeFallbackPosition(null);
+      return;
     }
-  }, [position]);
+    if (!nativeHost) return;
+    const currentItems = itemsRef.current;
+    if (currentItems.length === 0) {
+      onCloseRef.current();
+      return;
+    }
+    let cancelled = false;
+    const prepared = prepareNativeContextMenu(currentItems, position, ariaLabelRef.current);
+    void nativeHost.show(prepared.request).then((selectedId) => {
+      if (cancelled) return;
+      onCloseRef.current();
+      if (selectedId === null) return;
+      const selected = resolveNativeContextMenuSelection(selectedId, prepared.itemsById, itemsRef.current);
+      if (selected) {
+        invokeActionMenuItem(selected);
+      }
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      log.warn("Unable to present native context menu; falling back to web menu.", error);
+      setNativeFallbackPosition(position);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [nativeHost, position]);
+
+  const menuRef = useRef<HTMLDivElement>(null);
+  const presence = usePresence(Boolean(webPosition));
+  const [renderPosition, setRenderPosition] = useState(webPosition);
+  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(webPosition ? hiddenMenuStyle(webPosition) : null);
+
+  useEffect(() => {
+    if (webPosition) {
+      setRenderPosition(webPosition);
+    } else if (!presence.mounted) {
+      setRenderPosition(null);
+    }
+  }, [presence.mounted, webPosition]);
 
   useLayoutEffect(() => {
     if (!renderPosition) {
@@ -1393,8 +1481,8 @@ export function ContextMenu({
   }, [items, renderPosition]);
 
   useEffect(() => {
-    if (!position) return;
-    const currentPosition = position;
+    if (!webPosition) return;
+    const currentPosition = webPosition;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") onClose();
     }
@@ -1419,7 +1507,7 @@ export function ContextMenu({
       window.removeEventListener("resize", handleResize);
       window.visualViewport?.removeEventListener("resize", handleResize);
     };
-  }, [onClose, position]);
+  }, [onClose, webPosition]);
 
   if (!presence.mounted || !renderPosition || !menuStyle) return null;
 
@@ -1435,7 +1523,7 @@ export function ContextMenu({
       className={`wapp-action-menu wapp-motion-${presence.state}`}
       role="menu"
       aria-label={ariaLabel}
-      aria-hidden={position ? undefined : true}
+      aria-hidden={webPosition ? undefined : true}
       style={menuStyle}
       onContextMenu={(event: ReactMouseEvent<HTMLDivElement>) => {
         event.preventDefault();
