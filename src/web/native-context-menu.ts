@@ -34,15 +34,12 @@ export interface PreparedNativeContextMenu {
   itemsById: Map<string, ActionMenuItem>;
 }
 
-export function prepareNativeContextMenu(
+function assignNativeContextMenuIds(
   items: readonly ActionMenuItem[],
-  position: { x: number; y: number },
-  ariaLabel?: string,
-): PreparedNativeContextMenu {
+): Array<{ id: string; item: ActionMenuItem }> {
   const orderedItems = partitionActionMenuItems(items).flat();
-  const itemsById = new Map<string, ActionMenuItem>();
   const usedIds = new Set<string>();
-  const nativeItems: NativeContextMenuItem[] = orderedItems.map((item, index) => {
+  return orderedItems.map((item, index) => {
     const baseId = item.id?.trim() ? item.id.trim() : `action-${index}`;
     let id = baseId;
     let suffix = 1;
@@ -50,6 +47,18 @@ export function prepareNativeContextMenu(
       id = `${baseId}:${suffix++}`;
     }
     usedIds.add(id);
+    return { id, item };
+  });
+}
+
+export function prepareNativeContextMenu(
+  items: readonly ActionMenuItem[],
+  position: { x: number; y: number },
+  ariaLabel?: string,
+): PreparedNativeContextMenu {
+  const entries = assignNativeContextMenuIds(items);
+  const itemsById = new Map<string, ActionMenuItem>();
+  const nativeItems: NativeContextMenuItem[] = entries.map(({ id, item }) => {
     itemsById.set(id, item);
     const group = normalizeActionMenuGroup(item.group);
     const groupLabel = normalizeActionMenuGroup(item.groupLabel);
@@ -73,6 +82,27 @@ export function prepareNativeContextMenu(
     },
     itemsById,
   };
+}
+
+export function resolveNativeContextMenuSelection(
+  selectedId: string,
+  openedItemsById: ReadonlyMap<string, ActionMenuItem>,
+  currentItems: readonly ActionMenuItem[],
+): ActionMenuItem | undefined {
+  const opened = openedItemsById.get(selectedId);
+  if (!opened) return undefined;
+  const currentById = new Map(assignNativeContextMenuIds(currentItems).map(({ id, item }) => [id, item]));
+  const current = currentById.get(selectedId);
+  if (!current || current.disabled) return undefined;
+  if (!opened.id?.trim()) {
+    if (
+      current.label !== opened.label
+      || isDestructiveActionMenuItem(current) !== isDestructiveActionMenuItem(opened)
+    ) {
+      return undefined;
+    }
+  }
+  return current;
 }
 
 export function invokeActionMenuItem(item: ActionMenuItem): void {

@@ -4,7 +4,11 @@ import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/t
 import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
 import { isTopmostOverlayElement, useOverlayLifecycle } from "../overlay";
 import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, splitQuickActionMenuItems, submitActionMenuForm } from "../action-menu-item";
-import { invokeActionMenuItem, prepareNativeContextMenu } from "../native-context-menu";
+import {
+  invokeActionMenuItem,
+  prepareNativeContextMenu,
+  resolveNativeContextMenuSelection,
+} from "../native-context-menu";
 import { log } from "../logger";
 import { FocusPreservingButton } from "./focus-preserving-button";
 export { FocusPreservingButton } from "./focus-preserving-button";
@@ -1427,7 +1431,7 @@ export function ContextMenu({
       if (cancelled) return;
       onCloseRef.current();
       if (selectedId === null) return;
-      const selected = prepared.itemsById.get(selectedId);
+      const selected = resolveNativeContextMenuSelection(selectedId, prepared.itemsById, itemsRef.current);
       if (selected) {
         invokeActionMenuItem(selected);
       }

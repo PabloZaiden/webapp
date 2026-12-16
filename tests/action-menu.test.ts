@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { getActionMenuSectionLabel, partitionActionMenuItems, splitQuickActionMenuItems } from "../src/web/action-menu-item";
-import { prepareNativeContextMenu } from "../src/web/native-context-menu";
+import {
+  invokeActionMenuItem,
+  prepareNativeContextMenu,
+  resolveNativeContextMenuSelection,
+} from "../src/web/native-context-menu";
 import { nativeMenuAction } from "../src/web/native-toolbar";
 import type { ActionMenuItem } from "../src/web/sidebar/types";
 
@@ -117,5 +121,37 @@ describe("action menu grouping and native context menu preparation", () => {
     );
     expect(quickNative.quick).toBe(true);
     expect(quickNative.destructive).toBe(true);
+  });
+
+  test("revalidates pending native menu selection against current actions", () => {
+    const calls: string[] = [];
+    const opened: ActionMenuItem[] = [
+      { id: "mark-done", label: "Mark as Done", onAction: () => calls.push("stale-done") },
+      { label: "Fallback", onAction: () => calls.push("stale-fallback") },
+    ];
+    const prepared = prepareNativeContextMenu(opened, { x: 10, y: 20 });
+
+    // Replaced callback runs the current callback, not the stale one
+    const updatedCallback: ActionMenuItem[] = [
+      { id: "mark-done", label: "Mark as Done", onAction: () => calls.push("fresh-done") },
+    ];
+    const resolvedFresh = resolveNativeContextMenuSelection("mark-done", prepared.itemsById, updatedCallback);
+    expect(resolvedFresh).toBeDefined();
+    if (resolvedFresh) invokeActionMenuItem(resolvedFresh);
+    expect(calls).toEqual(["fresh-done"]);
+
+    // Disabled or removed action is skipped
+    const disabled: ActionMenuItem[] = [
+      { id: "mark-done", label: "Mark as Done", disabled: true, onAction: () => calls.push("disabled-done") },
+    ];
+    expect(resolveNativeContextMenuSelection("mark-done", prepared.itemsById, disabled)).toBeUndefined();
+    expect(resolveNativeContextMenuSelection("mark-done", prepared.itemsById, [])).toBeUndefined();
+
+    // Unnamed positional item does not match a different shifted item
+    const shifted: ActionMenuItem[] = [
+      { id: "mark-done", label: "Mark as Done", onAction: noop },
+      { label: "Different action", onAction: () => calls.push("wrong") },
+    ];
+    expect(resolveNativeContextMenuSelection("action-1", prepared.itemsById, shifted)).toBeUndefined();
   });
 });
