@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { IconButton } from "./components";
 import { useHeaderActionsSnapshot } from "./header-actions";
 import { HeaderNotifications } from "./header-notifications";
@@ -141,7 +141,19 @@ export function AppShell({
   view,
 }: AppShellProps) {
   const { primary: primaryHeaderActions, overflow: headerActions = [] } = useHeaderActionsSnapshot();
-  const nativePrimarySource = typeof window !== "undefined" && window.webappNativeToolbar
+  const [collapsedPrimaryState, setCollapsedPrimaryState] = useState<{ routeKey: string; collapsed: boolean }>({
+    routeKey,
+    collapsed: false,
+  });
+  const primaryCollapsed = collapsedPrimaryState.routeKey === routeKey && collapsedPrimaryState.collapsed;
+  const handlePrimaryCollapsedChange = useCallback((isCollapsed: boolean) => {
+    setCollapsedPrimaryState((current) =>
+      current.routeKey === routeKey && current.collapsed === isCollapsed
+        ? current
+        : { routeKey, collapsed: isCollapsed },
+    );
+  }, [routeKey]);
+  const nativePrimarySource = typeof window !== "undefined" && window.webappNativeToolbar && primaryCollapsed
     ? primaryHeaderActions : EMPTY_PRIMARY_SOURCE;
   const primaryActions = useSyncExternalStore(nativePrimarySource.subscribe, nativePrimarySource.getSnapshot, nativePrimarySource.getSnapshot);
   const { preference: theme } = useTheme();
@@ -247,7 +259,9 @@ export function AppShell({
         invoke: () => isMobile ? setSidebarOpen(!sidebarOpen) : toggleSidebarCollapsed(),
       },
     ],
-    primary: primaryActions.map((action, index) => nativeMenuAction(action, `primary:${action.id ?? action.label}:${index}`)),
+    primary: primaryCollapsed
+      ? primaryActions.map((action, index) => nativeMenuAction(action, `primary:${action.id ?? action.label}:${index}`))
+      : [],
     menu: headerActions.map((action, index) => nativeMenuAction(action, `menu:${action.id ?? action.label}:${index}`)),
   });
   const handleSidebarTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, tabId: string) => {
@@ -439,7 +453,7 @@ export function AppShell({
             <h1 ref={headerTitleRef} tabIndex={-1} key={routeKey} className="wapp-route-fade">{headerTitle}</h1>
           </div>
           <HeaderNotifications focusFallbackRef={headerTitleRef} />
-          <HeaderActionBar key={routeKey} primary={primaryHeaderActions} overflow={headerActions} headerRef={mainHeaderRef} ariaLabel={`Actions for ${headerActionLabel}`} nativePresentation={nativeToolbar} />
+          <HeaderActionBar key={routeKey} primary={primaryHeaderActions} overflow={headerActions} headerRef={mainHeaderRef} ariaLabel={`Actions for ${headerActionLabel}`} nativePresentation={nativeToolbar} onPrimaryCollapsedChange={handlePrimaryCollapsedChange} />
         </header>
         <div ref={routeTransitionScopeRef} className="wapp-main-content">
           <div key={routeKey} className="wapp-route-view">
