@@ -93,16 +93,22 @@ export function nativeMenuAction(item: ActionMenuItem & { loading?: boolean }, i
   };
 }
 
+export interface NativeToolbarState {
+  active: boolean;
+  primaryPresented: boolean;
+}
+
 export function useNativeToolbar(routeKey: string, theme: ThemePreference, actions: {
   sidebar: NativeToolbarAction[];
   primary: NativeToolbarAction[];
+  presentPrimary: boolean;
   menu: NativeToolbarAction[];
   sidebarRef: RefObject<HTMLElement | null>;
-}): boolean {
+}): NativeToolbarState {
   const host = typeof window === "undefined" ? undefined : window.webappNativeToolbar;
   const scope = useMemo(() => host ? crypto.randomUUID() : "", [host, routeKey]);
   const { error: notifyError } = useToast();
-  const [activeScope, setActiveScope] = useState<string>();
+  const [presented, setPresented] = useState<{ scope: string; primaryIds: ReadonlySet<string> }>();
   const [, refreshHost] = useReducer((version: number) => version + 1, 0);
   const blocked = useBlockingOverlay(actions.sidebarRef);
   const pageBlocked = useBlockingOverlay();
@@ -112,15 +118,21 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   const sidebar = block(actions.sidebar, blocked);
   const primary = block(actions.primary, pageBlocked);
   const menu = block(actions.menu, pageBlocked);
+  const active = host !== undefined && presented?.scope === scope;
+  const primaryPresented = active && presented.primaryIds.size > 0;
+  const publishedPrimary = actions.presentPrimary ? primary : [];
+  const callablePrimary = actions.presentPrimary
+    ? primary
+    : (active ? primary.filter((item) => presented.primaryIds.has(item.id)) : []);
   const registry = useRef({ scope, items: new Map<string, NativeToolbarAction>() });
   registry.current = {
     scope,
-    items: new Map([...sidebar, ...primary, ...menu].map((item) => [item.id, item])),
+    items: new Map([...sidebar, ...callablePrimary, ...menu].map((item) => [item.id, item])),
   };
   const describe = (items: NativeToolbarAction[]): NativeToolbarItem[] => items.map(({ invoke, ...item }) => item);
   const snapshot: NativeToolbarSnapshot = {
     version: 1, scope, theme,
-    sidebar: describe(sidebar), primary: describe(primary),
+    sidebar: describe(sidebar), primary: describe(publishedPrimary),
     menu: describe(partitionActionMenuItems(menu).flat()),
   };
   const currentSnapshot = useRef(snapshot);
@@ -154,10 +166,15 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
       const request = ++generation;
       const published = currentSnapshot.current;
       void publishToolbar(host, published).then((supported) => {
-        if (!disposed && request === generation) setActiveScope(supported ? published.scope : undefined);
+        if (!disposed && request === generation) {
+          setPresented(supported ? {
+            scope: published.scope,
+            primaryIds: new Set(published.primary.map((item) => item.id)),
+          } : undefined);
+        }
       }).catch((error: unknown) => {
         if (!disposed && request === generation) {
-          setActiveScope(undefined);
+          setPresented(undefined);
           notifyError(`Unable to present the native toolbar: ${String(error)}`);
         }
       });
@@ -167,5 +184,5 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
     return () => { disposed = true; unsubscribe(); };
   }, [host, serialized, notifyError]);
 
-  return host !== undefined && activeScope === scope;
+  return { active, primaryPresented };
 }

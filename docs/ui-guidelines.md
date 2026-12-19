@@ -119,17 +119,23 @@ must notify subscribers when that capability changes; ordinary browsers keep
 the existing shell without installing an adapter.
 
 Native controls replace, rather than duplicate, sidebar header actions and
-page actions. This includes the existing brand/Home button: after native
+page overflow actions. This includes the existing brand/Home button: after native
 acceptance the entire sidebar header is omitted, reclaiming its row rather
 than leaving an empty band. Home invokes the same protected web navigation.
+Primary header actions stay visible in the web title bar whenever they fit
+within the same responsive width budget (excluding the omitted web menu trigger)
+and are omitted from `snapshot.primary` while visible so they are never
+duplicated in the native menu. When constrained header space collapses primary
+actions, they are published in `snapshot.primary` ahead of `snapshot.menu`,
+while hidden, live primary submitters remain mounted for implicit keyboard
+submission and continuous fit measurement.
 `imageURL` supplies its bundled raster logo; hosts must load it successfully
 before accepting presentation and must not fetch credentials or remote images.
 `systemImage` optionally supplies the host's system symbol for a sidebar,
 primary or page-menu action. Activation returns to the current web callback
 registry, scoped to the route visit; disabled/busy actions and blocking web
 dialogs cannot be bypassed. Native form actions retain validation and an actual
-submitter. Hidden, live primary submitters remain mounted for implicit keyboard
-submission. Destructive menu items remain last and destructive.
+submitter. Destructive menu items remain last and destructive.
 
 Publications and clearing are serialized within each web window, including
 across adapter replacement and shell unmount/remount. `update` must apply its snapshot before resolving and reject on

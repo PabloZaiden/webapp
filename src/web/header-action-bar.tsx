@@ -3,12 +3,14 @@ import { ActionMenu, Button } from "./components";
 import type { HeaderPrimaryStore } from "./header-actions";
 import type { ActionMenuItem } from "./sidebar/types";
 
-export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativePresentation = false }: {
+export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativePresentation = false, nativePrimaryPresented = false, onPrimaryCollapsedChange }: {
   primary: HeaderPrimaryStore;
   overflow: ActionMenuItem[];
   headerRef: RefObject<HTMLElement | null>;
   ariaLabel: string;
   nativePresentation?: boolean;
+  nativePrimaryPresented?: boolean;
+  onPrimaryCollapsedChange?: (collapsed: boolean) => void;
 }) {
   const actions = useSyncExternalStore(primary.subscribe, primary.getSnapshot, primary.getSnapshot);
   const primaryRef = useRef<HTMLDivElement>(null);
@@ -16,18 +18,33 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
   const restorePrimaryFocusRef = useRef<string | undefined>(undefined);
+  const onPrimaryCollapsedChangeRef = useRef(onPrimaryCollapsedChange);
+  onPrimaryCollapsedChangeRef.current = onPrimaryCollapsedChange;
   const [collapsed, setCollapsed] = useState(false);
+  const effectiveCollapsed = actions.length > 0 && collapsed;
+  const hiddenPrimary = nativePresentation ? nativePrimaryPresented : effectiveCollapsed;
+
   useLayoutEffect(() => {
-    if (nativePresentation) return;
+    onPrimaryCollapsedChangeRef.current?.(effectiveCollapsed);
+  }, [effectiveCollapsed]);
+
+  useLayoutEffect(() => () => {
+    onPrimaryCollapsedChangeRef.current?.(false);
+  }, []);
+
+  useLayoutEffect(() => {
     const header = headerRef.current;
     const content = primaryRef.current;
-    if (!header || !content) return;
+    if (!header || !content || !actions.length) {
+      setCollapsed(false);
+      return;
+    }
     const title = header.querySelector(".wapp-main-header-title");
     function measure() {
       if (!header || !content) return;
       const style = getComputedStyle(header);
       const width = header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const menuWidth = overflow.length ? (menuRef.current?.getBoundingClientRect().width ?? 0) + 8 : 0;
+      const menuWidth = !nativePresentation && overflow.length ? (menuRef.current?.getBoundingClientRect().width ?? 0) + 8 : 0;
       const gap = parseFloat(style.columnGap) || 0;
       const auxiliaryWidth = [...header.children]
         .filter((child) => child !== title && child !== content.parentElement)
@@ -57,20 +74,20 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
     return () => observer.disconnect();
   }, [actions, collapsed, headerRef, overflow.length, nativePresentation]);
   useLayoutEffect(() => {
-    if (collapsed && restoreFocusRef.current) {
-      menuButtonRef.current?.focus();
+    if (hiddenPrimary && (restoreFocusRef.current || primaryRef.current?.contains(document.activeElement))) {
+      (menuButtonRef.current ?? headerRef.current?.querySelector<HTMLElement>("h1"))?.focus();
       restoreFocusRef.current = false;
     }
-    if (!collapsed && restorePrimaryFocusRef.current !== undefined) {
+    if (!hiddenPrimary && restorePrimaryFocusRef.current !== undefined) {
       const buttons = [...(primaryRef.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? [])];
       const target = buttons.find((button) => button.dataset["actionId"] === restorePrimaryFocusRef.current) ?? buttons[0] ?? primaryRef.current;
       target?.focus();
       restorePrimaryFocusRef.current = undefined;
     }
-  }, [collapsed]);
-  if (!actions.length && !overflow.length) return null;
-  const menuActions = [
-    ...(collapsed ? actions.map((action, index) => ({ ...action, id: action.id ?? `${action.label}:${index}`, disabled: action.disabled || action.loading })) : []),
+  }, [hiddenPrimary, headerRef]);
+  if (nativePresentation ? !actions.length : !actions.length && !overflow.length) return null;
+  const menuActions = nativePresentation ? [] : [
+    ...(hiddenPrimary ? actions.map((action, index) => ({ ...action, id: action.id ?? `${action.label}:${index}`, disabled: action.disabled || action.loading })) : []),
     ...overflow,
   ];
   const buttons = actions.map((action, index) => <Button key={action.id ?? `${action.label}:${index}`} size="sm" variant="primary"
@@ -80,9 +97,9 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
     loading={action.loading} disabled={action.disabled} onClick={action.onAction}>
     {action.icon}{action.label}
   </Button>);
-  if (nativePresentation) return <div hidden>{buttons}</div>;
-  return <div className="wapp-main-header-actions wapp-route-fade">
-    <div ref={primaryRef} tabIndex={-1} className={`wapp-header-primary${collapsed ? " wapp-header-primary-collapsed" : ""}`} aria-hidden={collapsed || undefined}>
+  const collapsedOnly = nativePresentation && hiddenPrimary;
+  return <div className={`wapp-main-header-actions wapp-route-fade${collapsedOnly ? " wapp-main-header-actions-collapsed-only" : ""}`}>
+    <div ref={primaryRef} tabIndex={-1} className={`wapp-header-primary${hiddenPrimary ? " wapp-header-primary-collapsed" : ""}`} aria-hidden={hiddenPrimary || undefined}>
       {buttons}
     </div>
     {menuActions.length ? <div ref={menuRef}><ActionMenu

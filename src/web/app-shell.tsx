@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { IconButton } from "./components";
 import { useHeaderActionsSnapshot } from "./header-actions";
 import { HeaderNotifications } from "./header-notifications";
@@ -141,6 +141,18 @@ export function AppShell({
   view,
 }: AppShellProps) {
   const { primary: primaryHeaderActions, overflow: headerActions = [] } = useHeaderActionsSnapshot();
+  const [collapsedPrimaryState, setCollapsedPrimaryState] = useState<{ routeKey: string; collapsed: boolean }>({
+    routeKey,
+    collapsed: false,
+  });
+  const primaryCollapsed = collapsedPrimaryState.routeKey === routeKey && collapsedPrimaryState.collapsed;
+  const handlePrimaryCollapsedChange = useCallback((isCollapsed: boolean) => {
+    setCollapsedPrimaryState((current) =>
+      current.routeKey === routeKey && current.collapsed === isCollapsed
+        ? current
+        : { routeKey, collapsed: isCollapsed },
+    );
+  }, [routeKey]);
   const nativePrimarySource = typeof window !== "undefined" && window.webappNativeToolbar
     ? primaryHeaderActions : EMPTY_PRIMARY_SOURCE;
   const primaryActions = useSyncExternalStore(nativePrimarySource.subscribe, nativePrimarySource.getSnapshot, nativePrimarySource.getSnapshot);
@@ -247,6 +259,7 @@ export function AppShell({
         invoke: () => isMobile ? setSidebarOpen(!sidebarOpen) : toggleSidebarCollapsed(),
       },
     ],
+    presentPrimary: primaryCollapsed,
     primary: primaryActions.map((action, index) => nativeMenuAction(action, `primary:${action.id ?? action.label}:${index}`)),
     menu: headerActions.map((action, index) => nativeMenuAction(action, `menu:${action.id ?? action.label}:${index}`)),
   });
@@ -328,7 +341,7 @@ export function AppShell({
           style={nativeLayout.sidebar}
           className={`wapp-sidebar${sidebarTabs.length ? " wapp-sidebar-with-tabs" : ""}`}
         >
-        {!nativeToolbar ? <div className="wapp-sidebar-header">
+        {!nativeToolbar.active ? <div className="wapp-sidebar-header">
           <button
             type="button"
             className={`wapp-brand ${hasAppIcon ? "wapp-brand-with-icon" : "wapp-icon-button wapp-sidebar-top-button"}`}
@@ -435,11 +448,11 @@ export function AppShell({
       <section ref={mainRef} className="wapp-main">
         <header ref={mainHeaderRef} className="wapp-main-header" style={nativeLayout.header}>
           <div className="wapp-main-header-title">
-            {!nativeToolbar && isMobile ? <IconButton className="wapp-sidebar-top-button" style={!drawerOpen && drawerOverlay.mounted ? { zIndex: drawerLayerZIndex } : undefined} aria-label="Show sidebar" title="Show sidebar" aria-expanded={sidebarOpen} aria-controls="wapp-sidebar" onClick={() => setSidebarOpen(true)}><Icon name="sidebar" /></IconButton> : !nativeToolbar && sidebarCollapsed ? <IconButton className="wapp-sidebar-top-button" aria-label={sidebarToggleLabel} title={sidebarToggleLabel} aria-expanded={!sidebarCollapsed} aria-controls="wapp-sidebar" onClick={toggleSidebarCollapsed}><Icon name="sidebar" /></IconButton> : null}
+            {!nativeToolbar.active && isMobile ? <IconButton className="wapp-sidebar-top-button" style={!drawerOpen && drawerOverlay.mounted ? { zIndex: drawerLayerZIndex } : undefined} aria-label="Show sidebar" title="Show sidebar" aria-expanded={sidebarOpen} aria-controls="wapp-sidebar" onClick={() => setSidebarOpen(true)}><Icon name="sidebar" /></IconButton> : !nativeToolbar.active && sidebarCollapsed ? <IconButton className="wapp-sidebar-top-button" aria-label={sidebarToggleLabel} title={sidebarToggleLabel} aria-expanded={!sidebarCollapsed} aria-controls="wapp-sidebar" onClick={toggleSidebarCollapsed}><Icon name="sidebar" /></IconButton> : null}
             <h1 ref={headerTitleRef} tabIndex={-1} key={routeKey} className="wapp-route-fade">{headerTitle}</h1>
           </div>
           <HeaderNotifications focusFallbackRef={headerTitleRef} />
-          <HeaderActionBar key={routeKey} primary={primaryHeaderActions} overflow={headerActions} headerRef={mainHeaderRef} ariaLabel={`Actions for ${headerActionLabel}`} nativePresentation={nativeToolbar} />
+          <HeaderActionBar key={routeKey} primary={primaryHeaderActions} overflow={headerActions} headerRef={mainHeaderRef} ariaLabel={`Actions for ${headerActionLabel}`} nativePresentation={nativeToolbar.active} nativePrimaryPresented={nativeToolbar.primaryPresented} onPrimaryCollapsedChange={handlePrimaryCollapsedChange} />
         </header>
         <div ref={routeTransitionScopeRef} className="wapp-main-content">
           <div key={routeKey} className="wapp-route-view">

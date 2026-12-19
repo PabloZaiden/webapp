@@ -216,6 +216,7 @@ textarea::placeholder {
 }
 
 .wapp-main-header {
+  position: relative;
   min-height: max(3.5rem, var(--wapp-header-min-height, calc(3.5rem + var(--wapp-safe-area-top))));
   justify-content: space-between;
   padding: calc(0.375rem + var(--wapp-header-safe-area-top, var(--wapp-safe-area-top))) calc(1.25rem + var(--wapp-header-safe-area-right, var(--wapp-safe-area-right))) 0.375rem calc(1.25rem + var(--wapp-header-safe-area-left, var(--wapp-main-safe-area-left)));
@@ -1660,6 +1661,16 @@ textarea::placeholder {
   position: absolute;
   right: 0;
   visibility: hidden;
+  pointer-events: none;
+}
+
+.wapp-main-header-actions-collapsed-only {
+  position: absolute;
+  inset-inline-end: 0;
+  width: 0;
+  min-width: 0;
+  height: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
