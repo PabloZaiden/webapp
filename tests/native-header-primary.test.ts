@@ -349,7 +349,7 @@ renderWebApp(
 
     // 3. Slow-host expand handoff: keep web button hidden and outgoing native entry callable until host confirms removal.
     await webview.evaluate(`window.__holdNextUpdates("empty-primary")`);
-    await webview.resize(900, 700);
+    await webview.resize(1200, 700);
     await waitFor<boolean>(`window.__pendingUpdateCount() > 0 && window.__toolbarSnapshots.at(-1)?.primary?.length === 0`);
 
     const duringExpand = await webview.evaluate(`(() => {
