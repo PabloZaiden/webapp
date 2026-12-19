@@ -4,11 +4,11 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { buildWebAppClient } from "@pablozaiden/webapp/build";
 
-function resolveWebViewBackend(): { type: "chrome"; path: string } | undefined {
+function resolveWebViewBackend(): { type: "chrome"; path: string; url: false; argv: string[] } | undefined {
   if (process.platform !== "linux") return undefined;
   const path = Bun.which("chromium") ?? Bun.which("google-chrome") ?? Bun.which("chromium-browser");
   if (!path) throw new Error("Unable to locate Chromium or Google Chrome for Bun.WebView.");
-  return { type: "chrome", path };
+  return { type: "chrome", path, url: false, argv: ["--no-sandbox", "--disable-dev-shm-usage"] };
 }
 
 test("native toolbar keeps fitting primary actions in the web header and collapses overflowing ones into snapshot.primary", async () => {
