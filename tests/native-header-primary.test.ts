@@ -25,7 +25,12 @@ import { Page, WebAppRoot, renderWebApp, useHeaderActions, useState, type WebApp
 declare global {
   interface Window {
     __toolbarSnapshots: unknown[];
-    __invokeNative: (id: string) => Promise<void>;
+    __invokeNative: (id: string, scope?: string) => Promise<void>;
+    __setNativeSupported: (value: boolean) => void;
+    __holdNextUpdates: (mode: "empty-primary" | "nonempty-primary" | null) => void;
+    __flushPendingUpdates: () => number;
+    __pendingUpdateCount: () => number;
+    __setLongDisabled: (value: boolean) => void;
     __submissions: Array<{ form: string; value: string }>;
     __createdCount: number;
   }
@@ -36,12 +41,21 @@ window.__submissions = [];
 window.__createdCount = 0;
 
 let nativeSupported = true;
+let holdMode: "empty-primary" | "nonempty-primary" | null = null;
+const pendingResolvers: Array<() => void> = [];
 let actionHandler: ((scope: string, id: string) => void | Promise<void>) | undefined;
 const listeners = new Set<() => void>();
 
 window.webappNativeToolbar = {
   async update(snapshot) {
     window.__toolbarSnapshots.push(snapshot);
+    const shouldHold = snapshot !== null && (
+      (holdMode === "empty-primary" && snapshot.primary.length === 0)
+      || (holdMode === "nonempty-primary" && snapshot.primary.length > 0)
+    );
+    if (shouldHold) {
+      await new Promise<void>((resolve) => pendingResolvers.push(resolve));
+    }
     return nativeSupported;
   },
   subscribe(listener) {
@@ -56,21 +70,34 @@ window.webappNativeToolbar = {
   },
 };
 
-(window as unknown as { __setNativeSupported: (value: boolean) => void }).__setNativeSupported = (value: boolean) => {
+window.__setNativeSupported = (value: boolean) => {
   nativeSupported = value;
   for (const listener of listeners) listener();
 };
 
-window.__invokeNative = async (id: string) => {
+window.__holdNextUpdates = (mode) => {
+  holdMode = mode;
+};
+
+window.__flushPendingUpdates = () => {
+  const count = pendingResolvers.length;
+  while (pendingResolvers.length) pendingResolvers.shift()?.();
+  return count;
+};
+
+window.__pendingUpdateCount = () => pendingResolvers.length;
+
+window.__invokeNative = async (id: string, explicitScope?: string) => {
   const latest = window.__toolbarSnapshots.at(-1) as { scope: string } | null | undefined;
-  if (!latest || !actionHandler) throw new Error("No active native toolbar handler.");
-  await actionHandler(latest.scope, id);
+  const targetScope = explicitScope ?? latest?.scope;
+  if (!targetScope || !actionHandler) throw new Error("No active native toolbar handler.");
+  await actionHandler(targetScope, id);
 };
 
 function FormRoute() {
   const [value, setValue] = useState("initial");
   useHeaderActions({
-    primary: [{ id: "save-item", label: "Save", form: "item-form", systemImage: "checkmark" }],
+    primary: [{ id: "save-item", label: "Save Changes", form: "item-form", systemImage: "checkmark" }],
     overflow: [{ id: "reset-item", label: "Reset", onAction: () => setValue("") }],
   });
   return (
@@ -90,8 +117,11 @@ function FormRoute() {
 
 function LongPrimaryRoute() {
   const [value, setValue] = useState("long-value");
+  const [note, setNote] = useState("note-value");
+  const [disabled, setDisabled] = useState(false);
+  window.__setLongDisabled = setDisabled;
   useHeaderActions({
-    primary: [{ id: "save-long", label: "Save Very Long Configuration Changes", form: "long-form", systemImage: "checkmark" }],
+    primary: [{ id: "save-long", label: "Save Very Long Configuration Changes", form: "long-form", systemImage: "checkmark", disabled }],
     overflow: [],
   });
   return (
@@ -104,6 +134,7 @@ function LongPrimaryRoute() {
         }}
       >
         <input aria-label="Long field" value={value} onChange={(event) => setValue(event.currentTarget.value)} />
+        <input aria-label="Long note" value={note} onChange={(event) => setNote(event.currentTarget.value)} />
       </form>
     </Page>
   );
@@ -189,20 +220,25 @@ renderWebApp(
       hasWebMenu: boolean;
       primaryLabels: string[];
       menuLabels: string[];
+      headerPaddingX: number;
     }>(`(() => {
       const snap = window.__toolbarSnapshots?.at(-1);
-      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save");
-      if (!snap || !btn) return null;
+      const header = document.querySelector("header");
+      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Changes");
+      if (!snap || !header || !btn) return null;
       const visible = getComputedStyle(btn).visibility === "visible";
       const width = btn.getBoundingClientRect().width;
       const hasWebMenu = Boolean(document.querySelector('header button[aria-haspopup="menu"]'));
-      if (!visible || width <= 0 || hasWebMenu) return null;
+      const hasSidebarToggle = Boolean(header.querySelector('button[aria-label*="sidebar" i]'));
+      if (!visible || width <= 0 || hasWebMenu || hasSidebarToggle) return null;
+      const style = getComputedStyle(header);
       return {
         visible,
         width,
         hasWebMenu,
         primaryLabels: snap.primary.map((i) => i.label),
         menuLabels: snap.menu.map((i) => i.label),
+        headerPaddingX: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight),
       };
     })()`);
 
@@ -212,30 +248,61 @@ renderWebApp(
     expect(formState.primaryLabels).toEqual([]);
     expect(formState.menuLabels).toEqual(["Reset"]);
 
-    // Revoking native presentation exposes the web overflow menu while keeping the primary button in the header; re-enabling hides the web menu again.
+    // Resize to a width where Save Changes fits on its own under native presentation (primaryWidth <= innerWidth / 2)
+    // but overflows alongside the web overflow trigger (primaryWidth + menuWidth > innerWidth / 2).
+    const boundaryWidth = Math.ceil(formState.width * 2 + formState.headerPaddingX + 20);
+    await webview.resize(boundaryWidth, 700);
+    const nativeBoundary = await waitFor<{ primaryVisible: boolean; hasWebMenu: boolean; primaryLabels: string[] }>(`(() => {
+      const snap = window.__toolbarSnapshots?.at(-1);
+      const header = document.querySelector("header");
+      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Changes");
+      if (!snap || !header || !btn) return null;
+      const primaryVisible = getComputedStyle(btn).visibility === "visible";
+      const hasWebMenu = Boolean(document.querySelector('header button[aria-haspopup="menu"]'));
+      if (!primaryVisible || hasWebMenu || snap.primary.length !== 0) return null;
+      return { primaryVisible, hasWebMenu, primaryLabels: snap.primary.map((i) => i.label) };
+    })()`);
+    expect(nativeBoundary).toEqual({ primaryVisible: true, hasWebMenu: false, primaryLabels: [] });
+
+    // Revoking native presentation adds the web overflow trigger, which forces Save Changes into the web overflow menu.
     await webview.evaluate(`window.__setNativeSupported(false)`);
     const fallbackState = await waitFor<{ hasWebMenu: boolean; primaryVisible: boolean }>(`(() => {
-      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save");
+      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Changes");
       const hasWebMenu = Boolean(document.querySelector('header button[aria-haspopup="menu"]'));
       if (!btn || !hasWebMenu) return null;
-      return { hasWebMenu, primaryVisible: getComputedStyle(btn).visibility === "visible" };
+      const primaryVisible = getComputedStyle(btn).visibility === "visible";
+      if (primaryVisible) return null;
+      return { hasWebMenu, primaryVisible };
     })()`);
-    expect(fallbackState).toEqual({ hasWebMenu: true, primaryVisible: true });
+    expect(fallbackState).toEqual({ hasWebMenu: true, primaryVisible: false });
 
+    // Re-enabling native presentation removes the web overflow trigger and restores Save Changes directly in the web header.
     await webview.evaluate(`window.__setNativeSupported(true)`);
-    await waitFor<boolean>(`!document.querySelector('header button[aria-haspopup="menu"]')`);
+    const restoredNative = await waitFor<{ hasWebMenu: boolean; primaryVisible: boolean }>(`(() => {
+      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Changes");
+      const hasWebMenu = Boolean(document.querySelector('header button[aria-haspopup="menu"]'));
+      const hasSidebarToggle = Boolean(document.querySelector('header button[aria-label*="sidebar" i]'));
+      if (!btn || hasWebMenu || hasSidebarToggle) return null;
+      const primaryVisible = getComputedStyle(btn).visibility === "visible";
+      if (!primaryVisible) return null;
+      return { hasWebMenu, primaryVisible };
+    })()`);
+    expect(restoredNative).toEqual({ hasWebMenu: false, primaryVisible: true });
 
-    // Clicking the visible header Save button submits the native form.
-    await webview.evaluate(`[...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save").click()`);
+    await webview.resize(390, 700);
+    // Clicking the visible header Save Changes button submits the native form.
+    await webview.evaluate(`[...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Changes").click()`);
     const afterDirectClick = await webview.evaluate(`window.__submissions`) as Array<{ form: string; value: string }>;
     expect(afterDirectClick).toEqual([{ form: "item-form", value: "initial" }]);
 
-    // 2. Navigate to route whose primary label exceeds half of the 390px header: collapses into snapshot.primary without horizontal overflow or visible header buttons.
+    // 2. Navigate to route whose primary label exceeds half of the 390px header: wait for fallback controls to disappear and
+    // verify collapse into snapshot.primary without horizontal overflow or visible header buttons.
     await webview.evaluate(`location.hash = "#/long"`);
     const longCollapsed = await waitFor<{
       buttonVisibility: string;
       visibleHeaderButtons: number;
       hasHorizontalOverflow: boolean;
+      scope: string;
       primaryIds: string[];
       primaryLabels: string[];
     }>(`(() => {
@@ -244,13 +311,18 @@ renderWebApp(
       const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Very Long Configuration Changes");
       if (!snap || !header || !btn) return null;
       if (snap.primary.length !== 1) return null;
+      const hasSidebarToggle = Boolean(header.querySelector('button[aria-label*="sidebar" i]'));
+      const hasWebMenu = Boolean(header.querySelector('button[aria-haspopup="menu"]'));
+      const buttonVisibility = getComputedStyle(btn).visibility;
+      if (hasSidebarToggle || hasWebMenu || buttonVisibility !== "hidden") return null;
       const visibleHeaderButtons = [...header.querySelectorAll("button")]
         .filter((el) => getComputedStyle(el).visibility === "visible")
         .length;
       return {
-        buttonVisibility: getComputedStyle(btn).visibility,
+        buttonVisibility,
         visibleHeaderButtons,
         hasHorizontalOverflow: header.scrollWidth > header.clientWidth,
+        scope: snap.scope,
         primaryIds: snap.primary.map((i) => i.id),
         primaryLabels: snap.primary.map((i) => i.label),
       };
@@ -269,17 +341,36 @@ renderWebApp(
       { form: "long-form", value: "long-value" },
     ]);
 
-    // Implicit Enter submission still works via the mounted hidden submitter.
-    await webview.evaluate(`(() => {
-      const input = document.querySelector('input[aria-label="Long field"]');
-      input.focus();
-    })()`);
+    // Implicit Enter submission with multiple text fields still depends on the mounted hidden header submitter.
+    await webview.evaluate(`document.querySelector('input[aria-label="Long field"]').focus()`);
     await webview.press("Enter");
     const afterEnter = await waitFor<Array<{ form: string; value: string }>>(`window.__submissions.length === 3 ? window.__submissions : null`);
     expect(afterEnter[2]).toEqual({ form: "long-form", value: "long-value" });
 
-    // 3. Expanding the viewport restores the primary button in the web header and clears snapshot.primary.
+    // 3. Slow-host expand handoff: keep web button hidden and outgoing native entry callable until host confirms removal.
+    await webview.evaluate(`window.__holdNextUpdates("empty-primary")`);
     await webview.resize(900, 700);
+    await waitFor<boolean>(`window.__pendingUpdateCount() > 0 && window.__toolbarSnapshots.at(-1)?.primary?.length === 0`);
+
+    const duringExpand = await webview.evaluate(`(() => {
+      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Very Long Configuration Changes");
+      return btn ? getComputedStyle(btn).visibility : null;
+    })()`);
+    expect(duringExpand).toBe("hidden");
+
+    // Outgoing native entry remains callable while removal snapshot is pending.
+    await webview.evaluate(`window.__invokeNative(${JSON.stringify(longCollapsed.primaryIds[0])}, ${JSON.stringify(longCollapsed.scope)})`);
+    const afterPendingExpandInvoke = await webview.evaluate(`window.__submissions`) as Array<{ form: string; value: string }>;
+    expect(afterPendingExpandInvoke).toHaveLength(4);
+
+    // Disabled state is still enforced on the outgoing native entry.
+    await webview.evaluate(`window.__setLongDisabled(true)`);
+    const disabledError = await webview.evaluate(`window.__invokeNative(${JSON.stringify(longCollapsed.primaryIds[0])}, ${JSON.stringify(longCollapsed.scope)}).then(() => null, (e) => String(e))`);
+    expect(String(disabledError)).toContain("disabled");
+    await webview.evaluate(`window.__setLongDisabled(false)`);
+
+    // Once the host confirms the expand snapshot, the web button reappears and the removed native entry is rejected.
+    await webview.evaluate(`(() => { window.__holdNextUpdates(null); window.__flushPendingUpdates(); })()`);
     const longExpanded = await waitFor<{
       buttonVisibility: string;
       primaryLabels: string[];
@@ -295,9 +386,26 @@ renderWebApp(
     expect(longExpanded.buttonVisibility).toBe("visible");
     expect(longExpanded.primaryLabels).toEqual([]);
 
-    // 4. Re-collapse on narrow viewport, then switch route to #/create (fits at 390px): no stale collapsed state leaks.
+    const removedError = await webview.evaluate(`window.__invokeNative(${JSON.stringify(longCollapsed.primaryIds[0])}, ${JSON.stringify(longCollapsed.scope)}).then(() => null, (e) => String(e))`);
+    expect(String(removedError)).toContain("no longer available");
+
+    // 4. Slow-host shrink handoff: web primary button stays visible until host confirms snapshot.primary.
+    await webview.evaluate(`window.__holdNextUpdates("nonempty-primary")`);
     await webview.resize(390, 700);
-    await waitFor<boolean>(`window.__toolbarSnapshots.at(-1)?.primary?.length === 1`);
+    await waitFor<boolean>(`window.__pendingUpdateCount() > 0 && window.__toolbarSnapshots.at(-1)?.primary?.length === 1`);
+    const duringShrink = await webview.evaluate(`(() => {
+      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Very Long Configuration Changes");
+      return btn ? getComputedStyle(btn).visibility : null;
+    })()`);
+    expect(duringShrink).toBe("visible");
+
+    await webview.evaluate(`(() => { window.__holdNextUpdates(null); window.__flushPendingUpdates(); })()`);
+    await waitFor<boolean>(`(() => {
+      const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Very Long Configuration Changes");
+      return Boolean(btn) && getComputedStyle(btn).visibility === "hidden";
+    })()`);
+
+    // 5. Switch route to #/create (fits at 390px): no stale collapsed state leaks, and old route's scope is rejected.
     await webview.evaluate(`location.hash = "#/create"`);
     const createState = await waitFor<{
       buttonVisibility: string;
@@ -305,10 +413,12 @@ renderWebApp(
       menuLabels: string[];
     }>(`(() => {
       const snap = window.__toolbarSnapshots?.at(-1);
+      const header = document.querySelector("header");
       const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Create");
-      if (!snap || !btn) return null;
+      if (!snap || !header || !btn) return null;
+      const hasSidebarToggle = Boolean(header.querySelector('button[aria-label*="sidebar" i]'));
       const buttonVisibility = getComputedStyle(btn).visibility;
-      if (buttonVisibility !== "visible" || snap.primary.length !== 0 || snap.menu.length !== 0) return null;
+      if (hasSidebarToggle || buttonVisibility !== "visible" || snap.primary.length !== 0 || snap.menu.length !== 0) return null;
       return {
         buttonVisibility,
         primaryLabels: snap.primary.map((i) => i.label),
@@ -319,6 +429,9 @@ renderWebApp(
     expect(createState.primaryLabels).toEqual([]);
     expect(createState.menuLabels).toEqual([]);
 
+    const staleScopeError = await webview.evaluate(`window.__invokeNative(${JSON.stringify(longCollapsed.primaryIds[0])}, ${JSON.stringify(longCollapsed.scope)}).then(() => null, (e) => String(e))`);
+    expect(String(staleScopeError)).toContain("no longer available");
+
     await webview.evaluate(`[...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Create").click()`);
     expect(await webview.evaluate(`window.__createdCount`)).toBe(1);
   } finally {
@@ -326,4 +439,4 @@ renderWebApp(
     server?.stop(true);
     rmSync(directory, { recursive: true, force: true });
   }
-});
+}, 60_000);
