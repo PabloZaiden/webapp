@@ -36,21 +36,22 @@
     "build:examples": "bun run --cwd examples/kitchen-sink build && bun run --cwd examples/notes-todo build",
     "build:kitchen-sink": "bun run --cwd examples/kitchen-sink build",
     "build:notes-todo": "bun run --cwd examples/notes-todo build",
+    "lint": "bun lint",
     "release": "bun scripts/release.ts",
     "test": "bun run test:build-binary && bun run test:remaining",
     "test:build-binary": "bun test tests/build-binary.test.ts",
     "test:remaining": "bun test --isolate --path-ignore-patterns=**/build-binary.test.ts",
-    "typecheck": "bun -e \"const { mkdir } = await import('node:fs/promises'); await mkdir('.cache/tsc', { recursive: true });\" && bunx tsc --noEmit --pretty false --incremental --tsBuildInfoFile .cache/tsc/build.tsbuildinfo",
+    "typecheck": "bun check",
     "tsc": "bun run typecheck"
   },
   "dependencies": {
-    "@simplewebauthn/browser": "14.0.0",
-    "@simplewebauthn/server": "14.1.0",
+    "@simplewebauthn/browser": "14.2.0",
+    "@simplewebauthn/server": "14.2.1",
     "bun-plugin-tailwind": "0.1.2",
     "css-tree": "3.2.1",
-    "jose": "6.2.19",
+    "jose": "6.3.1",
     "tailwindcss": "4.3.5",
-    "tslog": "5.5.0",
+    "tslog": "5.5.1",
     "zod": "4.6.7"
   },
   "peerDependencies": {
@@ -58,12 +59,12 @@
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/css-tree": "3.2.0",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }
