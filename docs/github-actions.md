@@ -12,7 +12,8 @@ Use Bun, a strict TypeScript configuration and explicit scripts:
 {
   "scripts": {
     "dev": "bun --hot src/index.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "bun check",
+    "lint": "bun lint",
     "build": "bun src/build.ts",
     "test": "bun test"
   }

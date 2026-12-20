@@ -23,7 +23,9 @@ The framework still owns ordinary server lifecycle and graceful cleanup.
 `BUN_COMPILE_TARGETS` lists supported targets. `getBunCompileTargetFromArgs`
 accepts at most one `--target=<value>` and rejects malformed/unsupported values
 before output or compilation. macOS/Linux arm64/x64 are supported; Docker
-examples deliberately target Linux amd64/arm64.
+examples deliberately target Linux amd64/arm64. Native host builds enable Bun
+AOT compilation (`aot: true`) and runtime trimming (`trim: true`) by default;
+cross-compiled targets default to `aot: false, trim: true`.
 
 `web.build.plugins` and browser-only `web.build.define` extend the default
 Tailwind v4 pipeline. `disableDefaultPlugins` is only for deliberately replaced

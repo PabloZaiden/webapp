@@ -26,6 +26,9 @@ import {
   type WebAppPublicAssetKind,
   type WebAppPublicAssetArtifact,
 } from "./public-asset-manifest";
+import { getRegisteredCompiledWebAppClient } from "./compiled-assets";
+
+declare const __WEBAPP_COMPILED__: boolean | undefined;
 
 type HtmlBundleIndex = { index: string };
 
@@ -52,14 +55,32 @@ export interface WebDocumentProvider {
   dispose(document: WebDocument): void;
 }
 
-type CompiledClientAsset = {
-  path: string;
-  contentType: string;
-  kind: WebAppPublicAssetKind;
-  role: "script" | "style" | "asset";
-  scriptOrder?: number;
-  content: Uint8Array;
-};
+type CompiledClientAsset =
+  | {
+    path: string;
+    contentType: string;
+    kind: WebAppPublicAssetKind;
+    role: "script" | "style" | "asset";
+    scriptOrder?: number;
+    content: Uint8Array;
+  }
+  | {
+    path: string;
+    contentType: string;
+    kind: WebAppPublicAssetKind;
+    role: "script" | "style" | "asset";
+    scriptOrder?: number;
+    filePath: string;
+  };
+
+type WebDocumentAsset =
+  | WebAppPublicAssetArtifact
+  | {
+    path: string;
+    contentType: string;
+    kind: WebAppPublicAssetKind;
+    filePath: string;
+  };
 
 type CompiledClient = {
   packageRoot: string;
@@ -159,6 +180,23 @@ function webEntryPublicPath(entryFile: string, packageRoot: string): string {
 }
 
 function compiledClient(): CompiledClient | undefined {
+  const registered = getRegisteredCompiledWebAppClient();
+  if (registered) {
+    if (!registered.packageRoot) {
+      throw new Error("Invalid compiled client manifest metadata");
+    }
+    const assets: CompiledClientAsset[] = registered.assets.map((asset, index) => {
+      if (normalizePublicAssetPath(asset.path) !== asset.path) {
+        throw new Error(`Compiled client asset path is not normalized at assets[${index}]: ${asset.path}`);
+      }
+      if (!asset.contentType.trim() || !asset.filePath) {
+        throw new Error(`Invalid compiled client asset metadata at assets[${index}]`);
+      }
+      return asset;
+    });
+    assertUniquePublicAssetPaths(assets.map((asset) => asset.path), "compiled client assets");
+    return { packageRoot: registered.packageRoot, assets };
+  }
   const value = (globalThis as { [key: symbol]: unknown })[Symbol.for("webapp.compiledClient")];
   if (value === undefined) return undefined;
   if (typeof value !== "object" || value === null) throw new Error("Invalid compiled client manifest");
@@ -207,14 +245,14 @@ function compiledClient(): CompiledClient | undefined {
 
 function assetRoutes(
   config: RuntimeConfig,
-  artifacts: WebAppPublicAssetArtifact[],
+  artifacts: WebDocumentAsset[],
 ): Record<string, PublicRouteDefinition> {
   assertUniquePublicAssetPaths(artifacts.map((asset) => asset.path), "web document assets");
   const routes: Record<string, PublicRouteDefinition> = {};
   for (const artifact of artifacts) {
     routes[artifact.path] = {
       headers: { "content-type": artifact.contentType },
-      GET: () => artifact.content.slice(),
+      GET: () => "filePath" in artifact ? Bun.file(artifact.filePath) : artifact.content.slice(),
     };
   }
   routes[WEB_APP_CLIENT_CONFIG_PATH] = {
@@ -226,19 +264,24 @@ function assetRoutes(
   return routes;
 }
 
-function prebuiltDocument(compiled: CompiledClient, config: RuntimeConfig, cacheDir: string): WebDocument | undefined {
+async function readCompiledAssetText(asset: CompiledClientAsset): Promise<string> {
+  return "filePath" in asset
+    ? await Bun.file(asset.filePath).text()
+    : new TextDecoder().decode(asset.content);
+}
+
+async function prebuiltDocument(compiled: CompiledClient, config: RuntimeConfig, cacheDir: string): Promise<WebDocument | undefined> {
   const html = compiled.assets.find((asset) => asset.path === "/index.html");
   if (!html) return undefined;
   const icon = compiled.assets.find((asset) => asset.path === "/webapp-icon.svg");
   if (!icon) throw new Error("Prebuilt client document is missing its default icon.");
   const manifest = compiled.assets.find((asset) => asset.path === "/site.webmanifest");
-  const decoder = new TextDecoder();
   return {
     entryPublicPath: "",
     cacheDir,
-    html: decoder.decode(html.content),
-    icon: decoder.decode(icon.content),
-    manifest: manifest ? decoder.decode(manifest.content) : "",
+    html: await readCompiledAssetText(html),
+    icon: await readCompiledAssetText(icon),
+    manifest: manifest ? await readCompiledAssetText(manifest) : "",
     generatedPublicRoutes: assetRoutes(config, compiled.assets),
   };
 }
@@ -255,7 +298,7 @@ async function createWebDocument(
   const publicEntry = entryFile ? webEntryPublicPath(entryFile, packageRoot) : "";
   const cacheDir = compiled ? "" : createDocumentCacheDir(config.envPrefix);
   try {
-    const prebuilt = compiled ? prebuiltDocument(compiled, config, cacheDir) : undefined;
+    const prebuilt = compiled ? await prebuiltDocument(compiled, config, cacheDir) : undefined;
     if (prebuilt) return prebuilt;
     const htmlPath = resolve(cacheDir, `${config.envPrefix.toLowerCase()}-index.html`);
     const documentAssets = await generateWebAppDocumentAssets(config.appName, web, packageRoot);
@@ -291,13 +334,15 @@ await import(${JSON.stringify(toWebPath(entryFile!))});
       styles: compiled?.assets.filter((asset) => asset.role === "style").map((asset) => asset.path),
     });
     if (!compiled) writeFileSync(htmlPath, sourceHtml);
-    const bundle = compiled ? undefined : (await import(`${pathToFileURL(htmlPath).href}?v=${crypto.randomUUID()}`)).default;
+    const bundle = compiled || (typeof __WEBAPP_COMPILED__ === "boolean" && __WEBAPP_COMPILED__)
+      ? undefined
+      : (await import(`${pathToFileURL(htmlPath).href}?v=${crypto.randomUUID()}`)).default;
     if (!compiled && !isHtmlBundleIndex(bundle)) {
       throw new Error("Generated web document did not produce a Bun HTMLBundle");
     }
     const html = bundle ? await Bun.file(bundle.index).text() : sourceHtml;
     const staticAssets = await readWebAppStaticAssets(resolution.staticAssets ?? []);
-    const artifacts = [...documentAssets.artifacts, ...(compiled?.assets ?? []), ...staticAssets];
+    const artifacts: WebDocumentAsset[] = [...documentAssets.artifacts, ...(compiled?.assets ?? []), ...staticAssets];
     return {
       bundle,
       entryPublicPath: publicEntry,

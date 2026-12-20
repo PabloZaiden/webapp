@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { buildWebAppBinary, buildWebAppClient } from "@pablozaiden/webapp/build";
+import {
+  buildWebAppBinary,
+  buildWebAppClient,
+  BUN_COMPILE_TARGETS,
+  currentHostBunCompileTarget,
+  isHostBunCompileTarget,
+} from "@pablozaiden/webapp/build";
 import { fetchClientArtifacts } from "./support/client-artifacts";
 
 async function freePort(): Promise<number> {
@@ -142,25 +148,32 @@ process.on("SIGTERM", async () => { await app.stop(true); process.exit(0); });
       appName: "Asset Host",
       assets: [{ src: assetDirectory, path: "/webapp-assets/editor" }],
     });
-    for (const mode of ["hot", "binary"]) {
+    for (const mode of ["hot", "binary", "binary-no-aot"]) {
       if (mode === "binary") {
         renameSync(assetDirectory, join(directory, "retired-assets"));
         renameSync(join(directory, "main.ts"), join(directory, "retired-main.ts"));
         renameSync(join(directory, "main.css"), join(directory, "retired-main.css"));
         await buildWebAppBinary({ entrypoint, outfile: binary, web: { client } });
+      } else if (mode === "binary-no-aot") {
+        await buildWebAppBinary({ entrypoint, outfile: `${binary}-no-aot`, aot: false, web: { client } });
       }
       const port = await freePort();
-      const child = Bun.spawn(mode === "hot" ? [process.execPath, "--hot", entrypoint] : [binary], {
-        env: {
-          ...process.env,
-          ASSET_HOST_HOST: "127.0.0.1",
-          ASSET_HOST_PORT: String(port),
-          ASSET_HOST_DATA_DIR: join(directory, `data-${mode}`),
-          TMPDIR: runtimeDirectory,
+      const child = Bun.spawn(
+        mode === "hot"
+          ? [process.execPath, "--hot", entrypoint]
+          : [mode === "binary-no-aot" ? `${binary}-no-aot` : binary],
+        {
+          env: {
+            ...process.env,
+            ASSET_HOST_HOST: "127.0.0.1",
+            ASSET_HOST_PORT: String(port),
+            ASSET_HOST_DATA_DIR: join(directory, `data-${mode}`),
+            TMPDIR: runtimeDirectory,
+          },
+          stdout: "pipe",
+          stderr: "pipe",
         },
-        stdout: "pipe",
-        stderr: "pipe",
-      });
+      );
       const stdout = new Response(child.stdout).text();
       const stderr = new Response(child.stderr).text();
       try {
@@ -169,7 +182,7 @@ process.on("SIGTERM", async () => { await app.stop(true); process.exit(0); });
         await fetchClientArtifacts(`${baseUrl}/`);
         const bootstrap = await fetch(`${baseUrl}/webapp-client.json`, { signal: AbortSignal.timeout(5_000) });
         expect(await bootstrap.json()).toEqual({ mode: "integrated", publicBasePath: "/" });
-        if (mode === "binary") {
+        if (mode !== "hot") {
           const document = await fetch(`${baseUrl}/`, { signal: AbortSignal.timeout(5_000) });
           expect(await document.text()).toBe(await Bun.file(join(clientDirectory, "index.html")).text());
           for await (const path of new Bun.Glob("**/*").scan({ cwd: clientDirectory, onlyFiles: true })) {
@@ -198,3 +211,14 @@ process.on("SIGTERM", async () => { await app.stop(true); process.exit(0); });
     rmSync(directory, { recursive: true, force: true });
   }
 }, 60_000);
+
+test("isHostBunCompileTarget identifies native host targets and rejects cross targets", () => {
+  const hostTarget = currentHostBunCompileTarget();
+  expect(hostTarget).toBeDefined();
+  expect(isHostBunCompileTarget(undefined)).toBe(true);
+  expect(isHostBunCompileTarget(hostTarget)).toBe(true);
+  for (const target of BUN_COMPILE_TARGETS) {
+    expect(isHostBunCompileTarget(target)).toBe(target === hostTarget);
+  }
+});
+

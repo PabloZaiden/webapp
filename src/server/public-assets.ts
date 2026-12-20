@@ -9,9 +9,12 @@ import {
   type SerializedWebAppPublicAssetBundle,
   type WebAppPublicAssetBundle,
 } from "./public-asset-manifest";
+import { getRegisteredCompiledWebAppPublicAssets } from "./compiled-assets";
 import type { PublicRouteDefinition } from "./server-types";
 
 export { compileWebAppPublicAsset, type WebAppPublicAssetOptions } from "../build/public-assets";
+
+declare const __WEBAPP_COMPILED__: boolean | undefined;
 
 const COMPILED_PUBLIC_ASSETS_SYMBOL = Symbol.for("webapp.compiledPublicAssets");
 export const WEBAPP_PUBLIC_ASSET_ROUTE = Symbol.for("webapp.publicAssetRoute");
@@ -107,14 +110,44 @@ function embeddedPublicAssetBundle(path: string, contentType: string): WebAppPub
   };
 }
 
+async function registeredPublicAssetBundle(path: string): Promise<WebAppPublicAssetBundle | undefined> {
+  const bundles = getRegisteredCompiledWebAppPublicAssets();
+  if (!bundles) return undefined;
+  assertUniquePublicAssetPaths(bundles.map((bundle) => bundle.entry), "compiled public asset bundle entries");
+  const bundle = bundles.find((candidate) => candidate.entry === path);
+  if (!bundle) return undefined;
+  const artifacts = await Promise.all(bundle.artifacts.map(async (artifact, index) => {
+    if (normalizePublicAssetPath(artifact.path) !== artifact.path) {
+      throw new Error(`Public asset artifact path is not normalized at ${bundle.entry}.artifacts[${index}]: ${artifact.path}`);
+    }
+    return {
+      path: artifact.path,
+      contentType: artifact.contentType,
+      kind: artifact.kind,
+      content: await Bun.file(artifact.filePath).bytes(),
+    };
+  }));
+  assertUniquePublicAssetPaths(artifacts.map((artifact) => artifact.path), bundle.entry);
+  return { entry: bundle.entry, artifacts };
+}
+
 export function createWebAppPublicAsset(options: WebAppPublicAssetOptions): PublicRouteDefinition {
   const path = normalizePublicAssetPath(options.path);
   const headers = customResponseHeaders(options);
   let assetPromise: Promise<WebAppPublicAssetBundle> | undefined;
   const getBundle = async (): Promise<WebAppPublicAssetBundle> => {
+    if (getRegisteredCompiledWebAppPublicAssets() !== undefined) {
+      assetPromise ??= registeredPublicAssetBundle(path).then((bundle) => {
+        if (!bundle) {
+          throw new Error(`Compiled public asset manifest does not contain configured entry ${path}`);
+        }
+        return bundle;
+      });
+      return await assetPromise;
+    }
     const embedded = embeddedPublicAssetBundle(path, options.contentType);
     if (embedded) return embedded;
-    if (hasCompiledPublicAssetsSymbol()) {
+    if (hasCompiledPublicAssetsSymbol() || (typeof __WEBAPP_COMPILED__ === "boolean" && __WEBAPP_COMPILED__)) {
       throw new Error(`Compiled public asset manifest does not contain configured entry ${path}`);
     }
     assetPromise ??= compileWebAppPublicAsset({ ...options, path });
