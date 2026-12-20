@@ -119,6 +119,8 @@ test("serves development assets and embeds the published frontend unchanged in a
   const directory = resolve(".cache/tests", `configured-assets-${crypto.randomUUID()}`);
   const entrypoint = join(directory, "server.ts");
   const assetDirectory = join(directory, "assets");
+  const publicWidgetEntry = join(directory, "widget.ts");
+  const publicWidgetCss = join(directory, "widget.css");
   const binary = join(directory, "asset-host");
   const worker = `self.onmessage = () => self.postMessage("ready");`;
   const sourcemap = JSON.stringify({ version: 3, sources: [], names: [], mappings: "" });
@@ -127,9 +129,11 @@ test("serves development assets and embeds the published frontend unchanged in a
     mkdirSync(runtimeDirectory, { recursive: true });
     await Bun.write(join(directory, "main.ts"), `import "./main.css"; document.title = "Asset Host";`);
     await Bun.write(join(directory, "main.css"), `body { margin: 0; }`);
+    await Bun.write(publicWidgetCss, `.widget-badge { color: green; }`);
+    await Bun.write(publicWidgetEntry, `import "./widget.css"; console.log("widget-ready");`);
     await Bun.write(join(assetDirectory, "workers", "editor.js"), worker);
     await Bun.write(join(assetDirectory, "workers", "editor.js.map"), sourcemap);
-    await Bun.write(entrypoint, `import { createWebAppServer } from "@pablozaiden/webapp/server";
+    await Bun.write(entrypoint, `import { createWebAppPublicAsset, createWebAppServer } from "@pablozaiden/webapp/server";
 const app = createWebAppServer({
   appName: "Asset Host",
   envPrefix: "ASSET_HOST",
@@ -137,22 +141,37 @@ const app = createWebAppServer({
     entry: new URL("./main.ts", import.meta.url),
     assets: [{ src: new URL("./assets", import.meta.url), path: "/webapp-assets/editor" }],
   },
+  publicRoutes: {
+    "/public/widget.js": createWebAppPublicAsset({
+      path: "/public/widget.js",
+      entrypoint: new URL("./widget.ts", import.meta.url),
+      contentType: "application/javascript; charset=utf-8",
+    }),
+  },
 });
 await app.start();
 process.on("SIGTERM", async () => { await app.stop(true); process.exit(0); });
 `);
     const clientDirectory = join(directory, "client");
+    const publicAssets = [{
+      path: "/public/widget.js",
+      entrypoint: publicWidgetEntry,
+      contentType: "application/javascript; charset=utf-8",
+    }];
     const client = await buildWebAppClient({
       entry: join(directory, "main.ts"),
       outdir: clientDirectory,
       appName: "Asset Host",
       assets: [{ src: assetDirectory, path: "/webapp-assets/editor" }],
+      publicAssets,
     });
     for (const mode of ["hot", "binary", "binary-no-aot"]) {
       if (mode === "binary") {
         renameSync(assetDirectory, join(directory, "retired-assets"));
         renameSync(join(directory, "main.ts"), join(directory, "retired-main.ts"));
         renameSync(join(directory, "main.css"), join(directory, "retired-main.css"));
+        renameSync(publicWidgetEntry, join(directory, "retired-widget.ts"));
+        renameSync(publicWidgetCss, join(directory, "retired-widget.css"));
         await buildWebAppBinary({ entrypoint, outfile: binary, web: { client } });
       } else if (mode === "binary-no-aot") {
         await buildWebAppBinary({ entrypoint, outfile: `${binary}-no-aot`, aot: false, web: { client } });
@@ -197,6 +216,14 @@ process.on("SIGTERM", async () => { await app.stop(true); process.exit(0); });
           expect(response.status).toBe(200);
           expect(await response.text()).toBe(content!);
         }
+        const widgetEntryResponse = await fetch(`${baseUrl}/public/widget.js`, { signal: AbortSignal.timeout(5_000) });
+        expect(widgetEntryResponse.status).toBe(200);
+        expect(widgetEntryResponse.headers.get("content-type")).toBe("application/javascript; charset=utf-8");
+        expect(await widgetEntryResponse.text()).toContain("widget-ready");
+        const widgetCssResponse = await fetch(`${baseUrl}/public/widget.css`, { signal: AbortSignal.timeout(5_000) });
+        expect(widgetCssResponse.status).toBe(200);
+        expect(widgetCssResponse.headers.get("content-type")).toContain("text/css");
+        expect(await widgetCssResponse.text()).toContain("widget-badge");
       } catch (error) {
         child.kill();
         await child.exited;

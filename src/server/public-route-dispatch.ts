@@ -3,8 +3,10 @@ import type {
   PublicRouteDefinition,
   PublicRouteValue,
 } from "./server-types";
-import { webAppPublicAssetRouteMetadata } from "./public-assets";
-import type { WebAppPublicAssetBundle } from "./public-asset-manifest";
+import {
+  webAppPublicAssetRouteMetadata,
+  type WebAppPublicAssetBundleSummary,
+} from "./public-assets";
 import type { WebDocument } from "./web-document";
 import { methodNotAllowed, notFound, responseForRequest, withSecurityHeaders } from "./responses";
 
@@ -36,12 +38,12 @@ async function preparePublicAssetRoutes(
   const bundles: Array<{
     registeredPath: string;
     route: PublicRouteDefinition;
-    bundle: WebAppPublicAssetBundle;
+    bundle: WebAppPublicAssetBundleSummary;
   }> = [];
   for (const [registeredPath, route] of Object.entries(publicRoutes)) {
     const metadata = webAppPublicAssetRouteMetadata(route);
     if (!metadata) continue;
-    const bundle = await metadata.getBundle();
+    const bundle = await metadata.getBundleSummary();
     if (bundle.entry !== metadata.primaryPath || bundle.entry !== registeredPath) {
       throw new Error(`Public asset route ${registeredPath} does not match its configured primary path ${bundle.entry}`);
     }
@@ -50,24 +52,24 @@ async function preparePublicAssetRoutes(
 
   const claims = new Map<string, PublicAssetRouteClaim>();
   for (const { registeredPath, route, bundle } of bundles) {
-    for (const artifact of bundle.artifacts) {
-      if (generatedRoutePaths.has(artifact.path)) {
-        throw new Error(`Public asset path ${artifact.path} collides with a framework-owned web route`);
+    for (const artifactPath of bundle.artifactPaths) {
+      if (generatedRoutePaths.has(artifactPath)) {
+        throw new Error(`Public asset path ${artifactPath} collides with a framework-owned web route`);
       }
       if (
-        artifact.path !== registeredPath
-        && hasOwnPublicRoute(publicRoutes, artifact.path)
-        && publicRoutes[artifact.path] !== undefined
+        artifactPath !== registeredPath
+        && hasOwnPublicRoute(publicRoutes, artifactPath)
+        && publicRoutes[artifactPath] !== undefined
       ) {
-        throw new Error(`Public asset path ${artifact.path} collides with public route ${artifact.path}`);
+        throw new Error(`Public asset path ${artifactPath} collides with public route ${artifactPath}`);
       }
-      const existing = claims.get(artifact.path);
+      const existing = claims.get(artifactPath);
       if (existing && existing.route !== route) {
         throw new Error(
-          `Duplicate public asset path ${artifact.path} from routes ${existing.registeredPath} and ${registeredPath}`,
+          `Duplicate public asset path ${artifactPath} from routes ${existing.registeredPath} and ${registeredPath}`,
         );
       }
-      claims.set(artifact.path, { route, registeredPath });
+      claims.set(artifactPath, { route, registeredPath });
     }
   }
   return claims;

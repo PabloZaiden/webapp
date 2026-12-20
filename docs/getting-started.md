@@ -1,6 +1,6 @@
 # Getting started
 
-Use Bun 1.4+ and React 19. Applications declare `react` and `react-dom`; pin
+Use Bun 1.5+ and React 19. Applications declare `react` and `react-dom`; pin
 Webapp to an immutable GitHub commit and update manifest/lock together.
 One Bun process serves the UI, API and WebSockets. Do not add a separate
 frontend development server.

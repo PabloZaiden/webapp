@@ -41,9 +41,13 @@ export interface BuildWebAppBinaryOptions {
   outfile: string;
   target?: BunCompileTarget;
   /**
-   * Compile JavaScript/TypeScript ahead of time to native machine code.
+   * Compile JavaScript/TypeScript ahead of time to native machine code (Bun 1.5+).
    * Defaults to `true` when building for the current host platform/architecture,
    * and `false` when cross-compiling.
+   *
+   * Note: Bun AOT rejects computed runtime `import()` calls that load code from
+   * disk by default; pass `aot: false` for applications that dynamically load
+   * external plugins from disk at runtime.
    */
   aot?: boolean;
   /**

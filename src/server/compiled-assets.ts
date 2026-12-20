@@ -26,19 +26,33 @@ export interface RegisteredCompiledPublicAssetBundle {
   artifacts: RegisteredCompiledPublicAssetArtifact[];
 }
 
-let registeredClient: RegisteredCompiledClient | undefined;
-let registeredPublicAssets: RegisteredCompiledPublicAssetBundle[] | undefined;
+interface CompiledAssetsRegistry {
+  client?: RegisteredCompiledClient;
+  publicAssets?: RegisteredCompiledPublicAssetBundle[];
+}
+
+const COMPILED_ASSETS_REGISTRY_SYMBOL = Symbol.for("webapp.compiledAssetsRegistry");
+
+function getCompiledAssetsRegistry(): CompiledAssetsRegistry {
+  const host = globalThis as { [key: symbol]: CompiledAssetsRegistry | undefined };
+  let registry = host[COMPILED_ASSETS_REGISTRY_SYMBOL];
+  if (!registry) {
+    registry = {};
+    host[COMPILED_ASSETS_REGISTRY_SYMBOL] = registry;
+  }
+  return registry;
+}
 
 export function registerCompiledWebAppClient(client: RegisteredCompiledClient): void {
-  registeredClient = client;
+  getCompiledAssetsRegistry().client = client;
 }
 
 export function getRegisteredCompiledWebAppClient(): RegisteredCompiledClient | undefined {
-  return registeredClient;
+  return getCompiledAssetsRegistry().client;
 }
 
 export function registerCompiledWebAppPublicAssets(bundles: RegisteredCompiledPublicAssetBundle[]): void {
-  registeredPublicAssets = bundles;
+  getCompiledAssetsRegistry().publicAssets = bundles;
 }
 
 export interface CompiledWebAppAsset {
@@ -48,20 +62,21 @@ export interface CompiledWebAppAsset {
 }
 
 export function getRegisteredCompiledWebAppPublicAssets(): RegisteredCompiledPublicAssetBundle[] | undefined {
-  return registeredPublicAssets;
+  return getCompiledAssetsRegistry().publicAssets;
 }
 
 export function getCompiledWebAppAssets(): readonly CompiledWebAppAsset[] | undefined {
-  if (!registeredClient) {
+  const registry = getCompiledAssetsRegistry();
+  if (!registry.client) {
     return undefined;
   }
-  const assets: CompiledWebAppAsset[] = registeredClient.assets.map((asset) => ({
+  const assets: CompiledWebAppAsset[] = registry.client.assets.map((asset) => ({
     path: asset.path,
     contentType: asset.contentType,
     filePath: asset.filePath,
   }));
-  if (registeredPublicAssets) {
-    for (const bundle of registeredPublicAssets) {
+  if (registry.publicAssets) {
+    for (const bundle of registry.publicAssets) {
       for (const artifact of bundle.artifacts) {
         assets.push({
           path: artifact.path,

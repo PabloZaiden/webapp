@@ -6,7 +6,7 @@ examples; they do not enable authentication bypasses or create account state.
 
 ## Pull requests
 
-Use Bun, a strict TypeScript configuration and explicit scripts:
+Use Bun 1.5+, a strict TypeScript configuration and explicit scripts:
 
 ```json
 {

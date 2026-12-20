@@ -20,12 +20,14 @@ Run the app directly: `EXAMPLE_PORT=3300 ./dist/example`. There is no framework
 CLI. App-owned command parsing/process management may wrap the same entrypoint.
 The framework still owns ordinary server lifecycle and graceful cleanup.
 
-`BUN_COMPILE_TARGETS` lists supported targets. `getBunCompileTargetFromArgs`
-accepts at most one `--target=<value>` and rejects malformed/unsupported values
-before output or compilation. macOS/Linux arm64/x64 are supported; Docker
-examples deliberately target Linux amd64/arm64. Native host builds enable Bun
-AOT compilation (`aot: true`) and runtime trimming (`trim: true`) by default;
-cross-compiled targets default to `aot: false, trim: true`.
+`BUN_COMPILE_TARGETS` lists supported targets (requires Bun 1.5+).
+`getBunCompileTargetFromArgs` accepts at most one `--target=<value>` and rejects
+malformed/unsupported values before output or compilation. macOS/Linux arm64/x64
+are supported; Docker examples deliberately target Linux amd64/arm64. Native host
+builds enable Bun AOT compilation (`aot: true`) and runtime trimming (`trim: true`)
+by default; cross-compiled targets default to `aot: false, trim: true`. Because
+Bun AOT rejects computed runtime `import()` calls from disk by default, apps that
+load operator-installed code/plugins from disk should pass `aot: false`.
 
 `web.build.plugins` and browser-only `web.build.define` extend the default
 Tailwind v4 pipeline. `disableDefaultPlugins` is only for deliberately replaced

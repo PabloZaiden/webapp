@@ -9,7 +9,10 @@ import {
   type SerializedWebAppPublicAssetBundle,
   type WebAppPublicAssetBundle,
 } from "./public-asset-manifest";
-import { getRegisteredCompiledWebAppPublicAssets } from "./compiled-assets";
+import {
+  getRegisteredCompiledWebAppPublicAssets,
+  type RegisteredCompiledPublicAssetBundle,
+} from "./compiled-assets";
 import type { PublicRouteDefinition } from "./server-types";
 
 export { compileWebAppPublicAsset, type WebAppPublicAssetOptions } from "../build/public-assets";
@@ -19,9 +22,14 @@ declare const __WEBAPP_COMPILED__: boolean | undefined;
 const COMPILED_PUBLIC_ASSETS_SYMBOL = Symbol.for("webapp.compiledPublicAssets");
 export const WEBAPP_PUBLIC_ASSET_ROUTE = Symbol.for("webapp.publicAssetRoute");
 
+export interface WebAppPublicAssetBundleSummary {
+  entry: string;
+  artifactPaths: readonly string[];
+}
+
 export interface WebAppPublicAssetRouteMetadata {
   primaryPath: string;
-  getBundle: () => Promise<WebAppPublicAssetBundle>;
+  getBundleSummary: () => Promise<WebAppPublicAssetBundleSummary>;
 }
 
 type PublicAssetRoute = PublicRouteDefinition & {
@@ -110,41 +118,26 @@ function embeddedPublicAssetBundle(path: string, contentType: string): WebAppPub
   };
 }
 
-async function registeredPublicAssetBundle(path: string): Promise<WebAppPublicAssetBundle | undefined> {
+function registeredPublicAssetBundle(path: string): RegisteredCompiledPublicAssetBundle | undefined {
   const bundles = getRegisteredCompiledWebAppPublicAssets();
   if (!bundles) return undefined;
   assertUniquePublicAssetPaths(bundles.map((bundle) => bundle.entry), "compiled public asset bundle entries");
   const bundle = bundles.find((candidate) => candidate.entry === path);
   if (!bundle) return undefined;
-  const artifacts = await Promise.all(bundle.artifacts.map(async (artifact, index) => {
+  for (const [index, artifact] of bundle.artifacts.entries()) {
     if (normalizePublicAssetPath(artifact.path) !== artifact.path) {
       throw new Error(`Public asset artifact path is not normalized at ${bundle.entry}.artifacts[${index}]: ${artifact.path}`);
     }
-    return {
-      path: artifact.path,
-      contentType: artifact.contentType,
-      kind: artifact.kind,
-      content: await Bun.file(artifact.filePath).bytes(),
-    };
-  }));
-  assertUniquePublicAssetPaths(artifacts.map((artifact) => artifact.path), bundle.entry);
-  return { entry: bundle.entry, artifacts };
+  }
+  assertUniquePublicAssetPaths(bundle.artifacts.map((artifact) => artifact.path), bundle.entry);
+  return bundle;
 }
 
 export function createWebAppPublicAsset(options: WebAppPublicAssetOptions): PublicRouteDefinition {
   const path = normalizePublicAssetPath(options.path);
   const headers = customResponseHeaders(options);
   let assetPromise: Promise<WebAppPublicAssetBundle> | undefined;
-  const getBundle = async (): Promise<WebAppPublicAssetBundle> => {
-    if (getRegisteredCompiledWebAppPublicAssets() !== undefined) {
-      assetPromise ??= registeredPublicAssetBundle(path).then((bundle) => {
-        if (!bundle) {
-          throw new Error(`Compiled public asset manifest does not contain configured entry ${path}`);
-        }
-        return bundle;
-      });
-      return await assetPromise;
-    }
+  const getByteBackedBundle = async (): Promise<WebAppPublicAssetBundle> => {
     const embedded = embeddedPublicAssetBundle(path, options.contentType);
     if (embedded) return embedded;
     if (hasCompiledPublicAssetsSymbol() || (typeof __WEBAPP_COMPILED__ === "boolean" && __WEBAPP_COMPILED__)) {
@@ -153,22 +146,58 @@ export function createWebAppPublicAsset(options: WebAppPublicAssetOptions): Publ
     assetPromise ??= compileWebAppPublicAsset({ ...options, path });
     return await assetPromise;
   };
+  const getRegisteredBundle = (): RegisteredCompiledPublicAssetBundle | undefined => {
+    if (getRegisteredCompiledWebAppPublicAssets() === undefined) {
+      return undefined;
+    }
+    const bundle = registeredPublicAssetBundle(path);
+    if (!bundle) {
+      throw new Error(`Compiled public asset manifest does not contain configured entry ${path}`);
+    }
+    return bundle;
+  };
+  const getBundleSummary = async (): Promise<WebAppPublicAssetBundleSummary> => {
+    const registered = getRegisteredBundle();
+    if (registered) {
+      return {
+        entry: registered.entry,
+        artifactPaths: registered.artifacts.map((artifact) => artifact.path),
+      };
+    }
+    const bundle = await getByteBackedBundle();
+    return {
+      entry: bundle.entry,
+      artifactPaths: bundle.artifacts.map((artifact) => artifact.path),
+    };
+  };
 
   const route: PublicAssetRoute = {
-    [WEBAPP_PUBLIC_ASSET_ROUTE]: { primaryPath: path, getBundle },
+    [WEBAPP_PUBLIC_ASSET_ROUTE]: { primaryPath: path, getBundleSummary },
     headers,
     GET: async (req) => {
-      const bundle = await getBundle();
       const requestedPath = new URL(req.url).pathname;
+      const registered = getRegisteredBundle();
+      if (registered) {
+        const artifact = registered.artifacts.find((candidate) => candidate.path === requestedPath);
+        if (!artifact) {
+          return undefined;
+        }
+        const responseHeaders = { "content-type": artifact.contentType };
+        if (req.method === "HEAD") {
+          return new Response(null, { headers: responseHeaders });
+        }
+        return new Response(Bun.file(artifact.filePath), { headers: responseHeaders });
+      }
+      const bundle = await getByteBackedBundle();
       const artifact = bundle.artifacts.find((candidate) => candidate.path === requestedPath);
       if (!artifact) {
         return undefined;
       }
-      const headers = { "content-type": artifact.contentType };
+      const responseHeaders = { "content-type": artifact.contentType };
       if (req.method === "HEAD") {
-        return new Response(null, { headers });
+        return new Response(null, { headers: responseHeaders });
       }
-      return new Response(artifact.content.slice(), { headers });
+      return new Response(artifact.content.slice(), { headers: responseHeaders });
     },
   };
   return route;
@@ -181,7 +210,7 @@ export function webAppPublicAssetRouteMetadata(value: unknown): WebAppPublicAsse
     typeof metadata !== "object"
     || metadata === null
     || typeof metadata.primaryPath !== "string"
-    || typeof metadata.getBundle !== "function"
+    || typeof metadata.getBundleSummary !== "function"
   ) {
     return undefined;
   }
