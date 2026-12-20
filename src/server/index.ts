@@ -5,6 +5,10 @@ export * from "./route-schema";
 export * from "./responses";
 export * from "./public-assets";
 export * from "./public-asset-manifest";
+export {
+  getCompiledWebAppAssets,
+  type CompiledWebAppAsset,
+} from "./compiled-assets";
 export * from "./create-web-app-server";
 export * from "./private-state";
 export * from "./request-origin";

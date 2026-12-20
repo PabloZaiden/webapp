@@ -41,6 +41,35 @@ export function registerCompiledWebAppPublicAssets(bundles: RegisteredCompiledPu
   registeredPublicAssets = bundles;
 }
 
+export interface CompiledWebAppAsset {
+  readonly path: string;
+  readonly contentType: string;
+  readonly filePath: string;
+}
+
 export function getRegisteredCompiledWebAppPublicAssets(): RegisteredCompiledPublicAssetBundle[] | undefined {
   return registeredPublicAssets;
+}
+
+export function getCompiledWebAppAssets(): readonly CompiledWebAppAsset[] | undefined {
+  if (!registeredClient) {
+    return undefined;
+  }
+  const assets: CompiledWebAppAsset[] = registeredClient.assets.map((asset) => ({
+    path: asset.path,
+    contentType: asset.contentType,
+    filePath: asset.filePath,
+  }));
+  if (registeredPublicAssets) {
+    for (const bundle of registeredPublicAssets) {
+      for (const artifact of bundle.artifacts) {
+        assets.push({
+          path: artifact.path,
+          contentType: artifact.contentType,
+          filePath: artifact.filePath,
+        });
+      }
+    }
+  }
+  return assets;
 }
