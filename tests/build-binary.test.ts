@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   buildWebAppBinary,
@@ -248,4 +248,76 @@ test("isHostBunCompileTarget identifies native host targets and rejects cross ta
     expect(isHostBunCompileTarget(target)).toBe(target === hostTarget);
   }
 });
+
+function findExecutableIdentityOffset(bytes: Buffer): number | undefined {
+  if (bytes.length >= 64 && bytes.readUInt32BE(0) === 0x7f454c46) {
+    const align4 = (size: number) => (size + 3) & ~3;
+    const phoff = Number(bytes.readBigUInt64LE(32));
+    const phentsize = bytes.readUInt16LE(54);
+    const phnum = bytes.readUInt16LE(56);
+    for (let i = 0; i < phnum; i++) {
+      const header = phoff + i * phentsize;
+      if (bytes.readUInt32LE(header) !== 4) continue;
+      const start = Number(bytes.readBigUInt64LE(header + 8));
+      const end = start + Number(bytes.readBigUInt64LE(header + 32));
+      let note = start;
+      while (note + 12 <= end) {
+        const nameSize = bytes.readUInt32LE(note);
+        const descSize = bytes.readUInt32LE(note + 4);
+        const desc = note + 12 + align4(nameSize);
+        if (bytes.readUInt32LE(note + 8) === 3 && nameSize === 4 && bytes.subarray(note + 12, note + 16).toString("latin1") === "GNU\0" && descSize >= 16) {
+          return desc;
+        }
+        note = desc + align4(descSize);
+      }
+    }
+  } else if (bytes.length >= 32 && bytes.readUInt32LE(0) === 0xfeedfacf) {
+    const commandCount = bytes.readUInt32LE(16);
+    let offset = 32;
+    for (let i = 0; i < commandCount; i++) {
+      if (bytes.readUInt32LE(offset) === 0x1b) return offset + 8;
+      offset += bytes.readUInt32LE(offset + 4);
+    }
+  }
+  return undefined;
+}
+
+test("buildWebAppBinary forwards executablePath to Bun compile with AOT", async () => {
+  const directory = resolve(".cache/tests", `custom-carrier-${crypto.randomUUID()}`);
+  const entrypoint = join(directory, "cli.ts");
+  const mainClient = join(directory, "main.ts");
+  const carrier = join(directory, "bun-carrier");
+  const binary = join(directory, "custom-carrier-bin");
+  try {
+    mkdirSync(directory, { recursive: true });
+    await Bun.write(mainClient, `document.title = "Carrier";`);
+    await Bun.write(entrypoint, `console.log("CARRIER_OK");`);
+    const runtimeBytes = Buffer.from(readFileSync(process.execPath));
+    const identityOffset = findExecutableIdentityOffset(runtimeBytes);
+    expect(identityOffset).toBeDefined();
+    const customIdentity = Buffer.from("0123456789ab8cde8f0123456789abcd", "hex");
+    customIdentity.copy(runtimeBytes, identityOffset!);
+    writeFileSync(carrier, runtimeBytes);
+    chmodSync(carrier, 0o755);
+
+    await buildWebAppBinary({
+      entrypoint,
+      outfile: binary,
+      executablePath: carrier,
+      web: { entry: mainClient },
+    });
+
+    const builtBytes = readFileSync(binary);
+    expect(builtBytes.subarray(identityOffset!, identityOffset! + 16).equals(customIdentity)).toBe(true);
+    const run = Bun.spawn([binary], { stdout: "pipe", stderr: "pipe" });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(run.stdout).text(),
+      new Response(run.stderr).text(),
+      run.exited,
+    ]);
+    expect({ stdout, stderr, exitCode }).toEqual({ stdout: "CARRIER_OK\n", stderr: "", exitCode: 0 });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 60_000);
 
