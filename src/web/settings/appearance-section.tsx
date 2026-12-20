@@ -171,6 +171,7 @@ export function AppearanceSection() {
       <Button type="button" disabled={dirty || pending || writing.pending || importing.pending} onClick={appearance.resumeThemes}>Resume themes</Button>
     } /> : null}
     <SettingsFieldRow
+      settingId="wapp-appearance-color-mode"
       title="Color mode"
       labelFor={themeId}
       content={<Select id={themeId} value={preference} disabled={loading || disabled} onChange={(event) => void updateTheme(event.currentTarget.value)}>
@@ -181,7 +182,7 @@ export function AppearanceSection() {
     />
     {error ? <ErrorState description={error.message} action={<Button type="button" disabled={loading} onClick={() => void retry()}>Retry</Button>} /> : null}
     {appearance.error ? <ErrorState description={appearance.error.message} action={<Button type="button" disabled={pending} onClick={() => void appearance.retry()}>Retry</Button>} /> : null}
-    <fieldset className="wapp-theme-picker" disabled={disabled}>
+    <fieldset className="wapp-theme-picker" disabled={disabled} data-wapp-setting-id="wapp-appearance-theme">
       <legend>Theme</legend>
       <div className="wapp-theme-gallery">
         {appearance.themes.map((theme) => <label key={theme.id} className="wapp-theme-choice">
@@ -200,6 +201,7 @@ export function AppearanceSection() {
       </>}
     /> : null}
     {allowCustomCss ? <SettingsFieldRow
+      settingId="wapp-appearance-custom-css"
       title="Custom theme"
       actions={<>
         <Button type="button" disabled={disabled} onClick={() => setEditor(editableThemeCss(selected))}>
@@ -213,6 +215,7 @@ export function AppearanceSection() {
       </>}
     /> : null}
     <SettingsFieldRow
+      settingId="wapp-appearance-theme-library"
       title="Theme library"
       actions={<>
         <Button type="button" disabled={disabled} onClick={exportTheme}>Export theme</Button>

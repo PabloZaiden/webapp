@@ -27,10 +27,19 @@ actions. Keep short fields content-sized and controls/actions right-aligned;
 see [UI guidelines](ui-guidelines.md). Delete actions require `ConfirmDialog`.
 
 When supplying a custom Settings route, use `SettingsView` to keep category
-navigation and the remembered selection. Pass `categories` for ordering,
-labels and panels that go before or after regular sections. Filter both
-categories and sections before passing them to the view; it does not enforce
-authorization.
+navigation, settings search and the remembered selection. Pass `categories` for
+ordering, labels and panels that go before or after regular sections. Filter
+both categories and sections before passing them to the view; it does not
+enforce authorization.
+
+`SettingsLayout` owns settings search and transient target navigation so both
+`SettingsView` and standalone categorized settings screens share the same
+behavior. `SettingsView` builds search items automatically from visible
+categories, sections, rows and built-in Appearance/About controls. Add optional
+`keywords` or `searchItems` for custom `render()` / `content` panels without
+mounting inactive categories, and set `settingId` on `FormSection` or
+`SettingsFieldRow` (or `data-wapp-setting-id` on custom controls) to scroll and
+temporarily highlight the chosen control.
 
 ## Persistence
 

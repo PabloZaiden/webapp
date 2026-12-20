@@ -329,7 +329,7 @@ function WebAppRootContent({
   let view: ReactNode;
   if (route.view === "settings" && !routes["settings"]) {
     view = <SettingsView appName={appName} version={effectiveVersion} showAppearance={appearance !== false}
-      customSections={settings?.sections ?? []} route={route} navigate={navigate} />;
+      search={settings?.search} customSections={settings?.sections ?? []} route={route} navigate={navigate} />;
   } else {
     const registeredView = routes[route.view];
     view = typeof registeredView === "function"

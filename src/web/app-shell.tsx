@@ -197,6 +197,7 @@ export function AppShell({
   const drawerLayerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const headerTitleRef = useRef<HTMLHeadingElement>(null);
+  const routeViewKey = route.view === "settings" ? "#/settings" : routeKey;
   const suppressNextContentClickRef = useRef(false);
   const drawerOpen = isMobile && sidebarOpen;
   useInertElement(sidebarRef, !drawerOpen && (isMobile || sidebarCollapsed));
@@ -449,13 +450,13 @@ export function AppShell({
         <header ref={mainHeaderRef} className="wapp-main-header" style={nativeLayout.header}>
           <div className="wapp-main-header-title">
             {!nativeToolbar.active && isMobile ? <IconButton className="wapp-sidebar-top-button" style={!drawerOpen && drawerOverlay.mounted ? { zIndex: drawerLayerZIndex } : undefined} aria-label="Show sidebar" title="Show sidebar" aria-expanded={sidebarOpen} aria-controls="wapp-sidebar" onClick={() => setSidebarOpen(true)}><Icon name="sidebar" /></IconButton> : !nativeToolbar.active && sidebarCollapsed ? <IconButton className="wapp-sidebar-top-button" aria-label={sidebarToggleLabel} title={sidebarToggleLabel} aria-expanded={!sidebarCollapsed} aria-controls="wapp-sidebar" onClick={toggleSidebarCollapsed}><Icon name="sidebar" /></IconButton> : null}
-            <h1 ref={headerTitleRef} tabIndex={-1} key={routeKey} className="wapp-route-fade">{headerTitle}</h1>
+            <h1 ref={headerTitleRef} tabIndex={-1} key={routeViewKey} className="wapp-route-fade">{headerTitle}</h1>
           </div>
           <HeaderNotifications focusFallbackRef={headerTitleRef} />
           <HeaderActionBar key={routeKey} primary={primaryHeaderActions} overflow={headerActions} headerRef={mainHeaderRef} ariaLabel={`Actions for ${headerActionLabel}`} nativePresentation={nativeToolbar.active} nativePrimaryPresented={nativeToolbar.primaryPresented} onPrimaryCollapsedChange={handlePrimaryCollapsedChange} />
         </header>
         <div ref={routeTransitionScopeRef} className="wapp-main-content">
-          <div key={routeKey} className="wapp-route-view">
+          <div key={routeViewKey} className="wapp-route-view">
             {view}
           </div>
         </div>
