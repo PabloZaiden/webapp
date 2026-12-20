@@ -72,7 +72,7 @@ function joinSubtitle(categoryTitle: string, sectionTitle?: string): string {
 }
 
 export function settingsRowTargetId(sectionId: string, rowId: string): string {
-  return `${sectionId}:${rowId}`;
+  return `wapp-row:${encodeURIComponent(sectionId)}:${encodeURIComponent(rowId)}`;
 }
 
 export function buildSettingsSearchItems({

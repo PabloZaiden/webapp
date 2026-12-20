@@ -69,6 +69,23 @@ function expandAncestorDetails(element: HTMLElement): void {
   }
 }
 
+function focusSettingElement(element: HTMLElement): void {
+  const focusable = element.querySelector<HTMLElement>(
+    'input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])',
+  );
+  if (focusable && !focusable.closest("[hidden]")) {
+    focusable.focus({ preventScroll: true });
+    return;
+  }
+  if (!element.hasAttribute("tabindex")) {
+    element.setAttribute("tabindex", "-1");
+    element.addEventListener("blur", () => {
+      element.removeAttribute("tabindex");
+    }, { once: true });
+  }
+  element.focus({ preventScroll: true });
+}
+
 export function SettingsLayout({ categories, category, onCategoryChange, search, children }: SettingsLayoutProps) {
   const outerContainer = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -118,12 +135,15 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
     }
   }
 
-  function highlightAndScroll(element: HTMLElement): void {
+  function highlightAndScroll(element: HTMLElement, moveFocus: boolean): void {
     expandAncestorDetails(element);
     element.scrollIntoView({
       block: "center",
       behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
+    if (moveFocus) {
+      focusSettingElement(element);
+    }
     clearHighlight();
     // Restart the CSS highlight animation when re-selecting the same setting.
     void element.offsetWidth;
@@ -192,7 +212,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       settled = true;
       cleanup();
       if (element) {
-        highlightAndScroll(element);
+        highlightAndScroll(element, pendingTarget.clearSearchOnArrival);
       } else {
         scrollHost?.scrollTo({ top: 0 });
       }
@@ -291,6 +311,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
   }
 
   function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>): void {
+    if (event.nativeEvent.isComposing || event.key === "Process") return;
     if (event.key === "Escape" && query.length > 0) {
       event.preventDefault();
       handleQueryChange("");
@@ -377,6 +398,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
                     }}
                     type="button"
                     role="option"
+                    tabIndex={-1}
                     aria-selected={isHighlighted}
                     className={`wapp-settings-search-result${isHighlighted ? " active" : ""}`}
                     aria-current={isSelected ? "location" : undefined}

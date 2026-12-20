@@ -65,7 +65,7 @@ describe("settings search indexing and filtering", () => {
       keywords: ["audio", "speech"],
     });
 
-    expect(items.find((item) => item.targetId === "quick-chat:quick-chat-worktree")).toMatchObject({
+    expect(items.find((item) => item.targetId === "wapp-row:quick-chat:quick-chat-worktree")).toMatchObject({
       categoryId: "general",
       title: "Use worktrees",
       subtitle: "General › Quick Chat",
@@ -122,8 +122,8 @@ describe("settings search indexing and filtering", () => {
       ],
     });
 
-    expect(items.find((item) => item.title === "Enable alpha")?.targetId).toBe("section-a:enabled");
-    expect(items.find((item) => item.title === "Enable beta")?.targetId).toBe("section-b:enabled");
+    expect(items.find((item) => item.title === "Enable alpha")?.targetId).toBe("wapp-row:section-a:enabled");
+    expect(items.find((item) => item.title === "Enable beta")?.targetId).toBe("wapp-row:section-b:enabled");
   });
 
   test("matches case/accent-insensitively across tokens and ranks title matches ahead of keyword and description matches", () => {
