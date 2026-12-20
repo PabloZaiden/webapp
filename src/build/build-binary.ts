@@ -41,6 +41,12 @@ export interface BuildWebAppBinaryOptions {
   outfile: string;
   target?: BunCompileTarget;
   /**
+   * Custom Bun carrier executable to embed into the compiled binary.
+   * Useful when stamping a content-derived executable identity (such as a
+   * Mach-O `LC_UUID`) before AOT compilation binds the image to the carrier.
+   */
+  executablePath?: string;
+  /**
    * Compile JavaScript/TypeScript ahead of time to native machine code (Bun 1.5+).
    * Defaults to `true` when building for the current host platform/architecture,
    * and `false` when cross-compiling.
@@ -179,6 +185,7 @@ import ${JSON.stringify(entrypoint)};
       },
       compile: {
         ...(options.target ? { target: options.target } : {}),
+        ...(options.executablePath ? { executablePath: options.executablePath } : {}),
         outfile: options.outfile,
         aot,
         trim,
