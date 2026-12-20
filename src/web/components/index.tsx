@@ -488,9 +488,9 @@ export function TabPanel({
   );
 }
 
-export function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+export function FormSection({ title, description, settingId, children }: { title: string; description?: string; settingId?: string; children: ReactNode }) {
   return (
-    <section className="wapp-form-section">
+    <section className="wapp-form-section" data-wapp-setting-id={settingId}>
       <div className={description ? "wapp-form-section-heading wapp-form-section-heading-with-description" : "wapp-form-section-heading"}>
         <h3>{title}</h3>
         {description ? <p>{description}</p> : null}

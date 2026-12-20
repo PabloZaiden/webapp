@@ -5,6 +5,15 @@ export { useUnsavedChanges } from "./unsaved-changes";
 export { SettingsFieldRow, SettingsSectionContent } from "./settings/settings-section";
 export { SettingsLayout } from "./settings/settings-layout";
 export type { SettingsLayoutProps } from "./settings/settings-layout";
+export {
+  buildSettingsSearchItems,
+  filterSettingsSearchItems,
+  type BuildSettingsSearchItemsOptions,
+  type SearchableSettingsCategory,
+  type SettingsSearchEntry,
+  type SettingsSearchItem,
+  type SettingsSearchOptions,
+} from "./settings/settings-search";
 export type { SettingsAction, SettingsCategory, SettingsRow, SettingsSection } from "./root-types";
 export { useHeaderActions } from "./header-actions";
 export type { HeaderActionSet, HeaderPrimaryAction } from "./root-types";

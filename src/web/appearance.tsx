@@ -104,6 +104,10 @@ export function AppearanceProvider({ options, children }: { options?: WebAppAppe
   </AppearanceContext.Provider>;
 }
 
+export function useOptionalAppearance() {
+  return useContext(AppearanceContext);
+}
+
 export function useAppearance() {
   const state = useContext(AppearanceContext);
   if (!state) throw new Error("useAppearance requires AppearanceProvider or WebAppRoot.");

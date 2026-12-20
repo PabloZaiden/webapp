@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ActionMenuItem, SidebarAction, SidebarBuildContext, SidebarNode, SidebarNodeSnapshot, SidebarPinProvider, SidebarTab, WebAppRoute } from "./sidebar/types";
 import type { ButtonVariant } from "./components";
+import type { SettingsSearchEntry } from "./settings/settings-search";
 
 export type SettingsAction = {
   id: string;
@@ -17,12 +18,17 @@ export type SettingsAction = {
 
 export type SettingsRowContentPlacement = "below" | "inline";
 
-export type SettingsCategory = { id: string; title: string };
+export type SettingsCategory = {
+  id: string;
+  title: string;
+  keywords?: readonly string[];
+};
 
 export type SettingsRow = {
   id: string;
   title: string;
   description?: string;
+  keywords?: readonly string[];
   content?: ReactNode;
   contentPlacement?: SettingsRowContentPlacement;
   labelFor?: string;
@@ -35,6 +41,8 @@ export type SettingsSection = {
   id: string;
   title: string;
   description?: string;
+  keywords?: readonly string[];
+  searchItems?: readonly SettingsSearchEntry[];
   category?: SettingsCategory;
   collapsible?: boolean;
   defaultExpanded?: boolean;
@@ -94,6 +102,7 @@ export interface WebAppRootProps {
   onRouteChange?: (route: WebAppRoute) => void;
   settings?: {
     sections?: SettingsSection[];
+    search?: boolean | { placeholder?: string; emptyMessage?: string };
   };
   version?: string;
   theme?: import("./theme").WebAppThemeAdapter;

@@ -1,35 +1,387 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import { SelectField } from "../components";
 import type { SettingsCategory } from "../root-types";
+import {
+  filterSettingsSearchItems,
+  type SettingsSearchItem,
+  type SettingsSearchOptions,
+} from "./settings-search";
 
 export interface SettingsLayoutProps {
   categories: readonly SettingsCategory[];
   category: string;
   onCategoryChange: (category: string) => void;
+  search?: SettingsSearchOptions;
   children: ReactNode;
 }
 
-export function SettingsLayout({ categories, category, onCategoryChange, children }: SettingsLayoutProps) {
+type PendingSettingTarget = {
+  categoryId: string;
+  targetId?: string;
+  fallbackTargetId?: string;
+  clearSearchOnArrival: boolean;
+  nonce: number;
+};
+
+const SETTING_HIGHLIGHT_DURATION_MS = 1600;
+const SETTING_TARGET_WAIT_MS = 1200;
+
+function escapeCssAttributeValue(value: string): string {
+  if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
+    return CSS.escape(value);
+  }
+  return value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function findVisibleSettingElement(root: HTMLElement, targetId: string | undefined): HTMLElement | null {
+  if (!targetId) return null;
+  const escaped = escapeCssAttributeValue(targetId);
+  const byDataAttr = root.querySelectorAll<HTMLElement>(`[data-wapp-setting-id="${escaped}"]`);
+  for (const element of byDataAttr) {
+    if (!element.closest("[hidden]")) return element;
+  }
+  const byId = root.querySelector<HTMLElement>(`#${escaped}`);
+  if (byId && !byId.closest("[hidden]")) return byId;
+  return null;
+}
+
+function expandAncestorDetails(element: HTMLElement): void {
+  let current: HTMLElement | null = element;
+  while (current) {
+    if (current instanceof HTMLDetailsElement && !current.open) {
+      current.open = true;
+    }
+    current = current.parentElement;
+  }
+}
+
+export function SettingsLayout({ categories, category, onCategoryChange, search, children }: SettingsLayoutProps) {
   const container = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const resultButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const highlightedElementRef = useRef<HTMLElement | null>(null);
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const targetNonceRef = useRef(0);
+  const searchInputId = useId();
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
+  const [pendingTarget, setPendingTarget] = useState<PendingSettingTarget | null>(null);
+
+  const hasSearch = Boolean(search && search.items.length > 0);
+  const trimmedQuery = query.trim();
+  const isSearching = hasSearch && trimmedQuery.length > 0;
+  const searchPlaceholder = search?.placeholder ?? "Search settings";
+  const searchEmptyMessage = search?.emptyMessage ?? "No matching settings.";
+
+  const results = useMemo(
+    () => (isSearching && search ? filterSettingsSearchItems(search.items, trimmedQuery, categories) : []),
+    [categories, isSearching, search, trimmedQuery],
+  );
+  const categoryTitles = useMemo(
+    () => new Map(categories.map((entry) => [entry.id, entry.title])),
+    [categories],
+  );
+
+  const clampedActiveIndex = results.length > 0 ? Math.min(activeIndex, results.length - 1) : -1;
+
+  function clearHighlight(): void {
+    if (highlightTimerRef.current !== null) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+    if (highlightedElementRef.current) {
+      highlightedElementRef.current.removeAttribute("data-wapp-setting-highlight");
+      highlightedElementRef.current = null;
+    }
+  }
+
+  function highlightAndScroll(element: HTMLElement): void {
+    expandAncestorDetails(element);
+    element.scrollIntoView({
+      block: "center",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    });
+    clearHighlight();
+    // Restart the CSS highlight animation when re-selecting the same setting.
+    void element.offsetWidth;
+    element.setAttribute("data-wapp-setting-highlight", "true");
+    highlightedElementRef.current = element;
+    highlightTimerRef.current = setTimeout(() => {
+      if (highlightedElementRef.current === element) {
+        element.removeAttribute("data-wapp-setting-highlight");
+        highlightedElementRef.current = null;
+      }
+      highlightTimerRef.current = null;
+    }, SETTING_HIGHLIGHT_DURATION_MS);
+  }
+
+  useEffect(() => clearHighlight, []);
+
   useEffect(() => {
-    container.current?.scrollTo({ top: 0 });
-  }, [category]);
+    if (!pendingTarget || pendingTarget.categoryId !== category) {
+      container.current?.scrollTo({ top: 0 });
+      return;
+    }
+
+    if (pendingTarget.clearSearchOnArrival) {
+      setQuery("");
+      setSelectedResultId(null);
+    }
+
+    const { targetId, fallbackTargetId } = pendingTarget;
+    if (!targetId && !fallbackTargetId) {
+      container.current?.scrollTo({ top: 0 });
+      setPendingTarget(null);
+      return;
+    }
+
+    let settled = false;
+    let observer: MutationObserver | null = null;
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const scrollHost = container.current;
+
+    const cleanup = () => {
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
+      if (scrollHost) {
+        scrollHost.removeEventListener("wheel", cancelPending);
+        scrollHost.removeEventListener("touchstart", cancelPending);
+        scrollHost.removeEventListener("pointerdown", cancelPending);
+      }
+    };
+
+    const finish = (element: HTMLElement | null) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (element) {
+        highlightAndScroll(element);
+      } else {
+        scrollHost?.scrollTo({ top: 0 });
+      }
+      setPendingTarget((current) => (current?.nonce === pendingTarget.nonce ? null : current));
+    };
+
+    const cancelPending = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      setPendingTarget((current) => (current?.nonce === pendingTarget.nonce ? null : current));
+    };
+
+    const frameId = requestAnimationFrame(() => {
+      const contentEl = contentRef.current;
+      if (!contentEl) {
+        finish(null);
+        return;
+      }
+      const immediate = findVisibleSettingElement(contentEl, targetId);
+      if (immediate) {
+        finish(immediate);
+        return;
+      }
+      if (!targetId) {
+        finish(findVisibleSettingElement(contentEl, fallbackTargetId));
+        return;
+      }
+
+      if (scrollHost) {
+        scrollHost.addEventListener("wheel", cancelPending, { passive: true, once: true });
+        scrollHost.addEventListener("touchstart", cancelPending, { passive: true, once: true });
+        scrollHost.addEventListener("pointerdown", cancelPending, { passive: true, once: true });
+      }
+
+      observer = new MutationObserver(() => {
+        const match = findVisibleSettingElement(contentEl, targetId);
+        if (match) finish(match);
+      });
+      observer.observe(contentEl, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["hidden", "data-wapp-setting-id"],
+      });
+
+      timeoutId = setTimeout(() => {
+        const fallback = findVisibleSettingElement(contentEl, targetId)
+          ?? findVisibleSettingElement(contentEl, fallbackTargetId);
+        finish(fallback);
+      }, SETTING_TARGET_WAIT_MS);
+    });
+
+    return () => {
+      cancelAnimationFrame(frameId);
+      cleanup();
+    };
+  }, [category, pendingTarget]);
+
+  function isNarrowLayout(): boolean {
+    if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-wapp-mobile")) {
+      return true;
+    }
+    return container.current ? container.current.clientWidth <= 800 : false;
+  }
+
+  function handleCategorySelect(nextCategory: string): void {
+    setPendingTarget(null);
+    setSelectedResultId(null);
+    onCategoryChange(nextCategory);
+  }
+
+  function handleSearchResultSelect(item: SettingsSearchItem): void {
+    const narrow = isNarrowLayout();
+    const nonce = ++targetNonceRef.current;
+    setSelectedResultId(narrow ? null : item.id);
+    setPendingTarget({
+      categoryId: item.categoryId,
+      targetId: item.targetId,
+      fallbackTargetId: item.fallbackTargetId,
+      clearSearchOnArrival: narrow,
+      nonce,
+    });
+    if (item.categoryId !== category) {
+      onCategoryChange(item.categoryId);
+    }
+  }
+
+  function handleQueryChange(nextQuery: string): void {
+    setQuery(nextQuery);
+    setActiveIndex(0);
+    if (!nextQuery.trim()) {
+      setSelectedResultId(null);
+    }
+  }
+
+  function handleSearchKeyDown(event: ReactKeyboardEvent<HTMLInputElement>): void {
+    if (event.key === "Escape" && query.length > 0) {
+      event.preventDefault();
+      handleQueryChange("");
+      return;
+    }
+    if (!isSearching || results.length === 0) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      const next = (clampedActiveIndex + 1) % results.length;
+      setActiveIndex(next);
+      const item = results[next];
+      if (item) resultButtonRefs.current.get(item.id)?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      const next = (clampedActiveIndex - 1 + results.length) % results.length;
+      setActiveIndex(next);
+      const item = results[next];
+      if (item) resultButtonRefs.current.get(item.id)?.scrollIntoView({ block: "nearest" });
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const selected = results[Math.max(clampedActiveIndex, 0)];
+      if (selected) handleSearchResultSelect(selected);
+    }
+  }
+
   return (
     <div className="wapp-settings-container">
-      <div ref={container} className="wapp-settings">
-        <nav className="wapp-settings-nav" aria-label="Settings categories">
-          {categories.map(({ id, title }) => (
-            <button key={id} type="button" aria-current={category === id ? "page" : undefined} onClick={() => onCategoryChange(id)}>
-              {title}
-            </button>
-          ))}
-        </nav>
-        <div className="wapp-settings-category-select">
-          <SelectField label="Category" value={category} onChange={(event) => onCategoryChange(event.currentTarget.value)}>
-            {categories.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
-          </SelectField>
+      <div ref={container} className={`wapp-settings${hasSearch ? " wapp-settings-with-search" : ""}`}>
+        <div className="wapp-settings-sidebar">
+          {hasSearch ? (
+            <div className="wapp-search wapp-settings-search">
+              <label className="sr-only" htmlFor={searchInputId}>{searchPlaceholder}</label>
+              <div className={`wapp-search-input-wrap${query.length > 0 ? " wapp-search-input-wrap--clearable" : ""}`}>
+                <input
+                  id={searchInputId}
+                  ref={searchInputRef}
+                  value={query}
+                  onChange={(event) => handleQueryChange(event.currentTarget.value)}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder={searchPlaceholder}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                {query.length > 0 ? (
+                  <button
+                    type="button"
+                    className="wapp-search-clear"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      handleQueryChange("");
+                      searchInputRef.current?.focus();
+                    }}
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          {isSearching ? (
+            <div className="wapp-settings-search-results" role="region" aria-label="Matching settings">
+              {results.length > 0 ? results.map((item, index) => {
+                const subtitle = item.subtitle ?? categoryTitles.get(item.categoryId);
+                const isSelected = selectedResultId === item.id && category === item.categoryId;
+                const isHighlighted = index === clampedActiveIndex;
+                return (
+                  <button
+                    key={item.id}
+                    ref={(node) => {
+                      if (node) resultButtonRefs.current.set(item.id, node);
+                      else resultButtonRefs.current.delete(item.id);
+                    }}
+                    type="button"
+                    className={`wapp-settings-search-result${isHighlighted ? " active" : ""}`}
+                    aria-current={isSelected ? "location" : undefined}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => handleSearchResultSelect(item)}
+                  >
+                    <span className="wapp-settings-search-result-title">{item.title}</span>
+                    {subtitle ? <small className="wapp-settings-search-result-subtitle">{subtitle}</small> : null}
+                  </button>
+                );
+              }) : (
+                <p className="wapp-settings-search-empty" role="status">{searchEmptyMessage}</p>
+              )}
+            </div>
+          ) : (
+            <>
+              <nav className="wapp-settings-nav" aria-label="Settings categories">
+                {categories.map(({ id, title }) => (
+                  <button key={id} type="button" aria-current={category === id ? "page" : undefined} onClick={() => handleCategorySelect(id)}>
+                    {title}
+                  </button>
+                ))}
+              </nav>
+              <div className="wapp-settings-category-select">
+                <SelectField label="Category" value={category} onChange={(event) => handleCategorySelect(event.currentTarget.value)}>
+                  {categories.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+                </SelectField>
+              </div>
+            </>
+          )}
         </div>
-        <div className="wapp-settings-content">{children}</div>
+        <div ref={contentRef} className={`wapp-settings-content${isSearching ? " wapp-settings-content-search-active" : ""}`}>
+          {children}
+        </div>
       </div>
     </div>
   );

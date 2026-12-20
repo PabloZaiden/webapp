@@ -42,11 +42,11 @@ function Action({ action, onError }: { action: SettingsAction; onError: (error?:
   );
 }
 
-export function SettingsFieldRow({ title, description, content, contentPlacement, actions, feedback, danger, labelFor }: Omit<SettingsRow, "id">) {
+export function SettingsFieldRow({ title, description, content, contentPlacement, actions, feedback, danger, labelFor, settingId }: Omit<SettingsRow, "id"> & { settingId?: string }) {
   const [error, setError] = useState<string>();
   const inline = contentPlacement !== "below";
   return (
-    <div className={`wapp-settings-field${inline ? " wapp-settings-field-inline" : ""}${danger ? " wapp-settings-field-danger" : ""}`}>
+    <div className={`wapp-settings-field${inline ? " wapp-settings-field-inline" : ""}${danger ? " wapp-settings-field-danger" : ""}`} data-wapp-setting-id={settingId}>
       <div className="wapp-settings-field-label">
         {labelFor ? <label htmlFor={labelFor}>{title}</label> : <strong>{title}</strong>}
         {description ? <p>{description}</p> : null}
@@ -66,19 +66,19 @@ export function SettingsFieldRow({ title, description, content, contentPlacement
 
 export function SettingsSectionContent({ section }: { section: SettingsSection }) {
   const content: ReactNode = <>
-    {section.rows?.map((row) => <SettingsFieldRow key={row.id} {...row} />)}
+    {section.rows?.map((row) => <SettingsFieldRow key={row.id} settingId={row.id} {...row} />)}
     {section.render?.()}
   </>;
   if (section.collapsible) {
     return (
-      <details className="wapp-settings-disclosure" open={section.defaultExpanded || undefined}>
+      <details className="wapp-settings-disclosure" open={section.defaultExpanded || undefined} data-wapp-setting-id={section.id}>
         <summary>{section.title}</summary>
         {section.actions ? <div className="wapp-row-actions">{section.actions}</div> : null}
         <div className="wapp-settings-disclosure-content">{content}</div>
       </details>
     );
   }
-  return <FormSection title={section.title} description={section.description}>
+  return <FormSection title={section.title} description={section.description} settingId={section.id}>
     {section.actions ? <div className="wapp-row-actions">{section.actions}</div> : null}
     {content}
   </FormSection>;
