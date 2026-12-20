@@ -1,4 +1,4 @@
-import type { SettingsCategory, SettingsSection } from "../root-types";
+import type { SettingsCategory, SettingsRow, SettingsSection } from "../root-types";
 
 export type SettingsSearchEntry = {
   id?: string;
@@ -53,6 +53,7 @@ function mergeKeywords(...lists: (readonly string[] | undefined)[]): string[] | 
   for (const list of lists) {
     if (!list) continue;
     for (const raw of list) {
+      if (typeof raw !== "string") continue;
       const value = raw.trim();
       if (!value) continue;
       const key = normalizeSearchText(value);
@@ -62,6 +63,22 @@ function mergeKeywords(...lists: (readonly string[] | undefined)[]): string[] | 
     }
   }
   return result.length ? result : undefined;
+}
+
+function extractActionLabels(actions: SettingsRow["actions"]): string[] | undefined {
+  if (!Array.isArray(actions)) return undefined;
+  const labels: string[] = [];
+  for (const action of actions) {
+    if (
+      action
+      && typeof action === "object"
+      && "label" in action
+      && typeof (action as { label?: unknown }).label === "string"
+    ) {
+      labels.push((action as { label: string }).label);
+    }
+  }
+  return labels.length > 0 ? labels : undefined;
 }
 
 function joinSubtitle(categoryTitle: string, sectionTitle?: string): string {
@@ -191,9 +208,7 @@ export function buildSettingsSearchItems({
 
       const childSubtitle = joinSubtitle(category.title, section.title);
       for (const row of sectionRows) {
-        const actionLabels = Array.isArray(row.actions)
-          ? row.actions.map((action) => action.label)
-          : undefined;
+        const actionLabels = extractActionLabels(row.actions);
         items.push({
           id: `${category.id}:section:${section.id}:row:${row.id}`,
           categoryId: category.id,

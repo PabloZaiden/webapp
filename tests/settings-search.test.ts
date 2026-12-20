@@ -5,7 +5,7 @@ import {
   type SearchableSettingsCategory,
   type SettingsSearchItem,
 } from "../src/web/settings/settings-search";
-import type { SettingsSection } from "../src/web/root-types";
+import type { SettingsRow, SettingsSection } from "../src/web/root-types";
 
 describe("settings search indexing and filtering", () => {
   test("indexes categories, sections, rows, action labels, custom entries, and built-in sections without duplicating matching category titles", () => {
@@ -124,6 +124,30 @@ describe("settings search indexing and filtering", () => {
 
     expect(items.find((item) => item.title === "Enable alpha")?.targetId).toBe("wapp-row:section-a:enabled");
     expect(items.find((item) => item.title === "Enable beta")?.targetId).toBe("wapp-row:section-b:enabled");
+  });
+
+  test("ignores non-descriptor ReactNode arrays in row actions", () => {
+    const items = buildSettingsSearchItems({
+      categories: [{ id: "general", title: "General" }],
+      sections: [
+        {
+          id: "section-a",
+          title: "Alpha",
+          rows: [
+            {
+              id: "custom-actions",
+              title: "Custom actions",
+              actions: [null, "text", { type: "button", props: {} }] as unknown as SettingsRow["actions"],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(items.find((item) => item.title === "Custom actions")).toMatchObject({
+      targetId: "wapp-row:section-a:custom-actions",
+      keywords: undefined,
+    });
   });
 
   test("matches case/accent-insensitively across tokens and ranks title matches ahead of keyword and description matches", () => {
