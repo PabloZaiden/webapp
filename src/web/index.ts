@@ -8,6 +8,7 @@ export type { SettingsLayoutProps } from "./settings/settings-layout";
 export {
   buildSettingsSearchItems,
   filterSettingsSearchItems,
+  settingsRowTargetId,
   type BuildSettingsSearchItemsOptions,
   type SearchableSettingsCategory,
   type SettingsSearchEntry,

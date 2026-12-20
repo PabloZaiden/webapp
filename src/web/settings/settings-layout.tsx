@@ -70,6 +70,7 @@ function expandAncestorDetails(element: HTMLElement): void {
 }
 
 export function SettingsLayout({ categories, category, onCategoryChange, search, children }: SettingsLayoutProps) {
+  const outerContainer = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -77,11 +78,15 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
   const highlightedElementRef = useRef<HTMLElement | null>(null);
   const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const targetNonceRef = useRef(0);
+  const previousCategoryRef = useRef(category);
+  const pendingTargetRef = useRef<PendingSettingTarget | null>(null);
   const searchInputId = useId();
+  const searchResultsId = useId();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
   const [pendingTarget, setPendingTarget] = useState<PendingSettingTarget | null>(null);
+  pendingTargetRef.current = pendingTarget;
 
   const hasSearch = Boolean(search && search.items.length > 0);
   const trimmedQuery = query.trim();
@@ -99,6 +104,8 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
   );
 
   const clampedActiveIndex = results.length > 0 ? Math.min(activeIndex, results.length - 1) : -1;
+  const getOptionId = (index: number) => `${searchResultsId}-option-${index}`;
+  const activeOptionId = isSearching && clampedActiveIndex >= 0 ? getOptionId(clampedActiveIndex) : undefined;
 
   function clearHighlight(): void {
     if (highlightTimerRef.current !== null) {
@@ -134,8 +141,16 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
   useEffect(() => clearHighlight, []);
 
   useEffect(() => {
+    const categoryChanged = previousCategoryRef.current !== category;
+    previousCategoryRef.current = category;
+    if (!categoryChanged) return;
+    const currentPending = pendingTargetRef.current;
+    if (currentPending && currentPending.categoryId === category) return;
+    container.current?.scrollTo({ top: 0 });
+  }, [category]);
+
+  useEffect(() => {
     if (!pendingTarget || pendingTarget.categoryId !== category) {
-      container.current?.scrollTo({ top: 0 });
       return;
     }
 
@@ -241,7 +256,8 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
     if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-wapp-mobile")) {
       return true;
     }
-    return container.current ? container.current.clientWidth <= 800 : false;
+    const width = outerContainer.current?.clientWidth ?? container.current?.clientWidth;
+    return width !== undefined ? width <= 800 : false;
   }
 
   function handleCategorySelect(nextCategory: string): void {
@@ -302,7 +318,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
   }
 
   return (
-    <div className="wapp-settings-container">
+    <div ref={outerContainer} className="wapp-settings-container">
       <div ref={container} className={`wapp-settings${hasSearch ? " wapp-settings-with-search" : ""}`}>
         <div className="wapp-settings-sidebar">
           {hasSearch ? (
@@ -312,6 +328,11 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
                 <input
                   id={searchInputId}
                   ref={searchInputRef}
+                  role="combobox"
+                  aria-autocomplete="list"
+                  aria-expanded={isSearching}
+                  aria-controls={isSearching ? searchResultsId : undefined}
+                  aria-activedescendant={activeOptionId}
                   value={query}
                   onChange={(event) => handleQueryChange(event.currentTarget.value)}
                   onKeyDown={handleSearchKeyDown}
@@ -336,7 +357,12 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
             </div>
           ) : null}
           {isSearching ? (
-            <div className="wapp-settings-search-results" role="region" aria-label="Matching settings">
+            <div
+              id={searchResultsId}
+              className="wapp-settings-search-results"
+              role={results.length > 0 ? "listbox" : "region"}
+              aria-label="Matching settings"
+            >
               {results.length > 0 ? results.map((item, index) => {
                 const subtitle = item.subtitle ?? categoryTitles.get(item.categoryId);
                 const isSelected = selectedResultId === item.id && category === item.categoryId;
@@ -344,11 +370,14 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
                 return (
                   <button
                     key={item.id}
+                    id={getOptionId(index)}
                     ref={(node) => {
                       if (node) resultButtonRefs.current.set(item.id, node);
                       else resultButtonRefs.current.delete(item.id);
                     }}
                     type="button"
+                    role="option"
+                    aria-selected={isHighlighted}
                     className={`wapp-settings-search-result${isHighlighted ? " active" : ""}`}
                     aria-current={isSelected ? "location" : undefined}
                     onMouseEnter={() => setActiveIndex(index)}

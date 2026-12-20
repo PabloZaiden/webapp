@@ -71,6 +71,10 @@ function joinSubtitle(categoryTitle: string, sectionTitle?: string): string {
   return `${categoryTitle} › ${sectionTitle}`;
 }
 
+export function settingsRowTargetId(sectionId: string, rowId: string): string {
+  return `${sectionId}:${rowId}`;
+}
+
 export function buildSettingsSearchItems({
   categories,
   sections = [],
@@ -197,7 +201,7 @@ export function buildSettingsSearchItems({
           subtitle: childSubtitle,
           description: row.description,
           keywords: mergeKeywords(row.keywords, actionLabels),
-          targetId: row.id,
+          targetId: settingsRowTargetId(section.id, row.id),
           fallbackTargetId: section.id,
         });
       }

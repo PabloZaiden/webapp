@@ -65,7 +65,7 @@ describe("settings search indexing and filtering", () => {
       keywords: ["audio", "speech"],
     });
 
-    expect(items.find((item) => item.targetId === "quick-chat-worktree")).toMatchObject({
+    expect(items.find((item) => item.targetId === "quick-chat:quick-chat-worktree")).toMatchObject({
       categoryId: "general",
       title: "Use worktrees",
       subtitle: "General › Quick Chat",
@@ -103,6 +103,27 @@ describe("settings search indexing and filtering", () => {
 
     expect(items.some((item) => item.targetId === "wapp-appearance-custom-css")).toBe(false);
     expect(items.some((item) => item.categoryId === "admin")).toBe(false);
+  });
+
+  test("namespaces row targets by section so colliding row IDs stay distinct", () => {
+    const items = buildSettingsSearchItems({
+      categories: [{ id: "general", title: "General" }],
+      sections: [
+        {
+          id: "section-a",
+          title: "Alpha",
+          rows: [{ id: "enabled", title: "Enable alpha" }],
+        },
+        {
+          id: "section-b",
+          title: "Beta",
+          rows: [{ id: "enabled", title: "Enable beta" }],
+        },
+      ],
+    });
+
+    expect(items.find((item) => item.title === "Enable alpha")?.targetId).toBe("section-a:enabled");
+    expect(items.find((item) => item.title === "Enable beta")?.targetId).toBe("section-b:enabled");
   });
 
   test("matches case/accent-insensitively across tokens and ranks title matches ahead of keyword and description matches", () => {

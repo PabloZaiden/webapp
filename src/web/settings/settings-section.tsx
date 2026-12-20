@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Button, ConfirmModal, FormSection } from "../components";
 import { useAsyncOperation } from "../async-operation";
 import type { SettingsAction, SettingsRow, SettingsSection } from "../root-types";
+import { settingsRowTargetId } from "./settings-search";
 
 function Action({ action, onError }: { action: SettingsAction; onError: (error?: string) => void }) {
   const [confirming, setConfirming] = useState(false);
@@ -66,7 +67,7 @@ export function SettingsFieldRow({ title, description, content, contentPlacement
 
 export function SettingsSectionContent({ section }: { section: SettingsSection }) {
   const content: ReactNode = <>
-    {section.rows?.map((row) => <SettingsFieldRow key={row.id} settingId={row.id} {...row} />)}
+    {section.rows?.map((row) => <SettingsFieldRow key={row.id} settingId={settingsRowTargetId(section.id, row.id)} {...row} />)}
     {section.render?.()}
   </>;
   if (section.collapsible) {
