@@ -1,16 +1,36 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { ActionMenu, Button } from "./components";
 import type { HeaderPrimaryStore } from "./header-actions";
+import type { HeaderPrimaryAction } from "./root-types";
 import type { ActionMenuItem } from "./sidebar/types";
 
-export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativePresentation = false, nativePrimaryPresented = false, onPrimaryCollapsedChange }: {
+function mergePrimaryMenuItem(
+  overflowItem: ActionMenuItem | undefined,
+  action: HeaderPrimaryAction,
+  id: string,
+): ActionMenuItem {
+  if (!overflowItem) {
+    return { ...action, id, disabled: action.disabled || action.loading };
+  }
+  return {
+    ...action,
+    id,
+    icon: action.icon ?? overflowItem.icon,
+    systemImage: action.systemImage ?? overflowItem.systemImage,
+    group: action.group ?? overflowItem.group,
+    groupLabel: action.groupLabel ?? overflowItem.groupLabel,
+    quick: action.quick ?? overflowItem.quick,
+    disabled: action.disabled || action.loading,
+  };
+}
+
+export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativePresentation = false, nativePrimaryPresented = false }: {
   primary: HeaderPrimaryStore;
   overflow: ActionMenuItem[];
   headerRef: RefObject<HTMLElement | null>;
   ariaLabel: string;
   nativePresentation?: boolean;
   nativePrimaryPresented?: boolean;
-  onPrimaryCollapsedChange?: (collapsed: boolean) => void;
 }) {
   const actions = useSyncExternalStore(primary.subscribe, primary.getSnapshot, primary.getSnapshot);
   const primaryRef = useRef<HTMLDivElement>(null);
@@ -18,19 +38,18 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
   const restorePrimaryFocusRef = useRef<string | undefined>(undefined);
-  const onPrimaryCollapsedChangeRef = useRef(onPrimaryCollapsedChange);
-  onPrimaryCollapsedChangeRef.current = onPrimaryCollapsedChange;
   const [collapsed, setCollapsed] = useState(false);
+
+  const primaryById = new Map<string, HeaderPrimaryAction>();
+  const primaryIds = actions.map((action, index) => {
+    const id = action.id ?? `${action.label}:${index}`;
+    if (!primaryById.has(id)) primaryById.set(id, action);
+    return id;
+  });
+  const hasOtherOverflow = overflow.some((item) => !item.id || !primaryById.has(item.id));
+
   const effectiveCollapsed = actions.length > 0 && collapsed;
-  const hiddenPrimary = nativePresentation ? nativePrimaryPresented : effectiveCollapsed;
-
-  useLayoutEffect(() => {
-    onPrimaryCollapsedChangeRef.current?.(effectiveCollapsed);
-  }, [effectiveCollapsed]);
-
-  useLayoutEffect(() => () => {
-    onPrimaryCollapsedChangeRef.current?.(false);
-  }, []);
+  const hiddenPrimary = nativePresentation ? effectiveCollapsed && nativePrimaryPresented : effectiveCollapsed;
 
   useLayoutEffect(() => {
     const header = headerRef.current;
@@ -44,14 +63,14 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
       if (!header || !content) return;
       const style = getComputedStyle(header);
       const width = header.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-      const menuWidth = !nativePresentation && overflow.length ? (menuRef.current?.getBoundingClientRect().width ?? 0) + 8 : 0;
+      const menuWidth = !nativePresentation && hasOtherOverflow ? (menuRef.current?.getBoundingClientRect().width ?? 0) + 8 : 0;
       const gap = parseFloat(style.columnGap) || 0;
       const auxiliaryWidth = [...header.children]
         .filter((child) => child !== title && child !== content.parentElement)
         .reduce((total, child) => total + child.getBoundingClientRect().width + gap, 0);
       const collapse = content.getBoundingClientRect().width + menuWidth > Math.max(0, width / 2 - auxiliaryWidth);
       if (collapse && content.contains(document.activeElement)) restoreFocusRef.current = true;
-      if (!collapse && collapsed) {
+      if (!collapse && collapsed && !hasOtherOverflow) {
         const active = document.activeElement;
         const trigger = menuButtonRef.current;
         const menuId = trigger?.getAttribute("aria-controls");
@@ -60,7 +79,7 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
         const isPrimary = actionId && [...content.querySelectorAll<HTMLButtonElement>("button")].some((button) => button.dataset["actionId"] === actionId);
         if (menu?.contains(active) && isPrimary) {
           restorePrimaryFocusRef.current = actionId;
-        } else if (!overflow.length && active === trigger) {
+        } else if (active === trigger) {
           restorePrimaryFocusRef.current = "";
         }
       }
@@ -72,7 +91,7 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
     if (title) observer.observe(title);
     measure();
     return () => observer.disconnect();
-  }, [actions, collapsed, headerRef, overflow.length, nativePresentation]);
+  }, [actions, collapsed, hasOtherOverflow, headerRef, nativePresentation]);
   useLayoutEffect(() => {
     if (hiddenPrimary && (restoreFocusRef.current || primaryRef.current?.contains(document.activeElement))) {
       (menuButtonRef.current ?? headerRef.current?.querySelector<HTMLElement>("h1"))?.focus();
@@ -86,10 +105,22 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
     }
   }, [hiddenPrimary, headerRef]);
   if (nativePresentation ? !actions.length : !actions.length && !overflow.length) return null;
-  const menuActions = nativePresentation ? [] : [
-    ...(hiddenPrimary ? actions.map((action, index) => ({ ...action, id: action.id ?? `${action.label}:${index}`, disabled: action.disabled || action.loading })) : []),
-    ...overflow,
-  ];
+  const matchedPrimaryIds = new Set<string>();
+  const mergedOverflow = overflow.map((item) => {
+    if (!item.id) return item;
+    const primaryMatch = primaryById.get(item.id);
+    if (!primaryMatch) return item;
+    matchedPrimaryIds.add(item.id);
+    return mergePrimaryMenuItem(item, primaryMatch, item.id);
+  });
+  const extraPrimaryItems = actions.flatMap((action, index) => {
+    const id = primaryIds[index]!;
+    if (matchedPrimaryIds.has(id)) return [];
+    return [mergePrimaryMenuItem(undefined, action, id)];
+  });
+  const menuActions = nativePresentation || (!hiddenPrimary && !hasOtherOverflow)
+    ? []
+    : [...extraPrimaryItems, ...mergedOverflow];
   const buttons = actions.map((action, index) => <Button key={action.id ?? `${action.label}:${index}`} size="sm" variant="primary"
     tone={action.destructive ? "danger" : "neutral"}
     data-action-id={action.id ?? `${action.label}:${index}`}

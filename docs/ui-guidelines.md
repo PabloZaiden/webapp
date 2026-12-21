@@ -124,11 +124,12 @@ acceptance the entire sidebar header is omitted, reclaiming its row rather
 than leaving an empty band. Home invokes the same protected web navigation.
 Primary header actions stay visible in the web title bar whenever they fit
 within the same responsive width budget (excluding the omitted web menu trigger)
-and are omitted from `snapshot.primary` while visible so they are never
-duplicated in the native menu. When constrained header space collapses primary
-actions, they are published in `snapshot.primary` ahead of `snapshot.menu`,
-while hidden, live primary submitters remain mounted for implicit keyboard
-submission and continuous fit measurement.
+and are always published in `snapshot.primary` (ahead of `snapshot.menu`,
+without duplicating matching IDs) so they also remain available in the native
+page menu. When constrained header space collapses primary actions, the web
+buttons hide once the native host has accepted those primary IDs, while hidden,
+live primary submitters remain mounted for implicit keyboard submission and
+continuous fit measurement.
 `imageURL` supplies its bundled raster logo; hosts must load it successfully
 before accepting presentation and must not fetch credentials or remote images.
 `systemImage` optionally supplies the host's system symbol for a sidebar,
@@ -307,10 +308,13 @@ Route views contribute title-bar actions with `useHeaderActions({ primary, overf
 `primary` is a `HeaderPrimaryAction[]`: label, optional icon, disabled/loading
 state and either `onAction` or a native `form` ID. The framework displays these
 as subtle buttons while they fit within half the header after allowing room
-for notifications; otherwise they appear first in the existing menu, without
-duplicates. Fit responds to actual header, action and notification widths,
-not a separate mobile breakpoint. Native form actions retain
-validation, submitter semantics and Enter submission from the menu.
+for notifications. Whenever the header menu is shown — because other overflow
+actions exist or because primary actions collapse — primary actions are also
+included in the menu without duplicates (matching `overflow` IDs keep their
+menu placement and metadata; otherwise primary items appear first). Fit
+responds to actual header, action and notification widths, not a separate
+mobile breakpoint. Native form actions retain validation, submitter semantics
+and Enter submission from both the header button and the menu.
 `overflow` is an `ActionMenuItem[]`, appended to configured and sidebar actions.
 Callbacks and loading state remain live without re-registering the screen.
 A route normally has one primary action; the latest nested primary set wins.

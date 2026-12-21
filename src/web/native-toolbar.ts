@@ -101,7 +101,6 @@ export interface NativeToolbarState {
 export function useNativeToolbar(routeKey: string, theme: ThemePreference, actions: {
   sidebar: NativeToolbarAction[];
   primary: NativeToolbarAction[];
-  presentPrimary: boolean;
   menu: NativeToolbarAction[];
   sidebarRef: RefObject<HTMLElement | null>;
 }): NativeToolbarState {
@@ -119,20 +118,18 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   const primary = block(actions.primary, pageBlocked);
   const menu = block(actions.menu, pageBlocked);
   const active = host !== undefined && presented?.scope === scope;
-  const primaryPresented = active && presented.primaryIds.size > 0;
-  const publishedPrimary = actions.presentPrimary ? primary : [];
-  const callablePrimary = actions.presentPrimary
-    ? primary
-    : (active ? primary.filter((item) => presented.primaryIds.has(item.id)) : []);
+  const primaryPresented = active
+    && primary.length > 0
+    && primary.every((item) => presented.primaryIds.has(item.id));
   const registry = useRef({ scope, items: new Map<string, NativeToolbarAction>() });
   registry.current = {
     scope,
-    items: new Map([...sidebar, ...callablePrimary, ...menu].map((item) => [item.id, item])),
+    items: new Map([...sidebar, ...primary, ...menu].map((item) => [item.id, item])),
   };
   const describe = (items: NativeToolbarAction[]): NativeToolbarItem[] => items.map(({ invoke, ...item }) => item);
   const snapshot: NativeToolbarSnapshot = {
     version: 1, scope, theme,
-    sidebar: describe(sidebar), primary: describe(publishedPrimary),
+    sidebar: describe(sidebar), primary: describe(primary),
     menu: describe(partitionActionMenuItems(menu).flat()),
   };
   const currentSnapshot = useRef(snapshot);
