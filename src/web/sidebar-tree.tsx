@@ -15,13 +15,13 @@ export type SidebarTreeProps = {
   collapsed: SidebarCollapsedState;
   toggleCollapsed: (id: string, isCollapsed: boolean) => void;
   searchActive: boolean;
-  showSection: (id: string) => void;
+  showSection: (id: string | null) => void;
   level?: number;
   parentKind?: SidebarTreeParentKind;
 };
 
 function sidebarIndentStyle(level: number, parentKind: SidebarTreeParentKind): { marginLeft?: string } | undefined {
-  if (level <= 0 || parentKind === "item") {
+  if (level <= 1 || parentKind === "item") {
     return undefined;
   }
   const baseIndentRem = level * 0.375;
@@ -91,7 +91,8 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         {nodes.map((node) => {
         const hasChildren = showsChildren(node);
         const storedIsCollapsed = collapsed[node.id] ?? node.defaultCollapsed ?? false;
-        const isCollapsed = searchActive && hasChildren ? false : storedIsCollapsed;
+        const fixed = node.type === "section" && (searchActive || !!node.sectionStyle);
+        const isCollapsed = fixed || (searchActive && hasChildren) ? false : storedIsCollapsed;
         const toggleAriaLabel = searchActive ? `Toggling unavailable during search for ${node.title}` : `${isCollapsed ? "Expand" : "Collapse"} ${node.title}`;
         const toggleNodeCollapsed = () => {
           if (!searchActive) {
@@ -100,18 +101,21 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         };
         if (node.type === "section") {
           return (
-            <section className={`wapp-sidebar-section ${level === 0 ? "top" : "nested"}`} key={node.id}>
+            <section className={`wapp-sidebar-section ${level === 0 ? "top" : "nested"}`} data-style={searchActive ? "label" : node.sectionStyle} key={node.id}>
               <div className="wapp-sidebar-section-title" style={sidebarIndentStyle(level, parentKind)}>
-                {hasChildren ? (
-                  <button type="button" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} disabled={searchActive} onClick={toggleNodeCollapsed}>
-                    <span>{isCollapsed ? "▶" : "▼"}</span>{node.title}
+                {hasChildren && !fixed ? (
+                  <button type="button" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} onClick={toggleNodeCollapsed}>
+                    <svg className="wapp-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>{node.title}
                   </button>
                 ) : (
-                  <div className="wapp-sidebar-section-label">{node.title}</div>
+                  <div className="wapp-sidebar-section-label">
+                    {!searchActive && node.sectionStyle === "heading" && node.sectionIcon}
+                    {node.title}
+                  </div>
                 )}
                 {node.badge ? <small>{node.badge}</small> : null}
                 {node.action && "sectionId" in node.action ? (
-                  <button type="button" className="wapp-sidebar-action" title={node.action.title} aria-label={node.action.title}
+                  <button type="button" className="wapp-sidebar-action wapp-sidebar-shortcut" title={node.action.title} aria-label={node.action.title}
                     onClick={() => { if (node.action && "sectionId" in node.action) showSection(node.action.sectionId); }}>
                     {node.action.icon}
                   </button>
@@ -126,6 +130,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
                     aria-busy={node.action.busy || undefined}
                     onClick={node.action.onAction ?? (() => node.action && "route" in node.action && node.action.route && navigate(node.action.route))}
                   >
+                    {node.action.icon === "+" ? <svg className="wapp-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg> : node.action.icon}
                     {node.action.label ?? "New"}
                   </button>
                 ) : null}
@@ -135,7 +140,9 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
                   <SidebarTreeLevel nodes={node.children ?? []} route={route} navigate={navigate} collapsed={collapsed} toggleCollapsed={toggleCollapsed} searchActive={searchActive} showSection={showSection} level={level + 1} parentKind="section" openSwipeId={openSwipeId} setOpenSwipeId={setOpenSwipeId} />
                 </Collapsible>
               ) : null}
-              {!hasChildren && level === 0 ? <div className="wapp-sidebar-empty">{node.emptyLabel ?? "No items."}</div> : null}
+              {!hasChildren && level === 0 ? <div className={node.emptyIcon ? "wapp-sidebar-complete" : "wapp-sidebar-empty"}>
+                {node.emptyIcon}{node.emptyLabel ?? "No items."}
+              </div> : null}
             </section>
           );
         }

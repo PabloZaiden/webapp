@@ -7,7 +7,7 @@ export const THEME_COLOR_TOKENS = [
   "--wapp-muted", "--wapp-muted-2", "--wapp-surface-pill",
   "--wapp-pill-text", "--wapp-primary", "--wapp-action-bg",
   "--wapp-action-text", "--wapp-action-border", "--wapp-sidebar-bg",
-  "--wapp-sidebar-text", "--wapp-sidebar-hover-bg", "--wapp-sidebar-section-hover-bg", "--wapp-sidebar-active-bg",
+  "--wapp-sidebar-text", "--wapp-sidebar-accent", "--wapp-sidebar-hover-bg", "--wapp-sidebar-section-hover-bg", "--wapp-sidebar-active-bg",
   "--wapp-sidebar-active-text", "--wapp-content-bg", "--wapp-header-bg",
 ] as const;
 export const THEME_RADIUS_TOKENS = ["--wapp-panel-radius", "--wapp-control-radius", "--wapp-sidebar-radius"] as const;

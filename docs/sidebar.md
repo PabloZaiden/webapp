@@ -110,9 +110,16 @@ const nodes: SidebarNode[] = [
 ```
 
 Use `homeTitle` for the Back label and `footerAction` for a frequent creation
-action. A section can display a count in `badge` and its own `emptyLabel`.
+action. Use `sectionStyle: "heading"` for a fixed inbox title with an optional
+`sectionIcon`, `badge` and a return shortcut below search results. Use `"label"`
+for a fixed group label. Other sections with children are collapsible. A section
+can pair an `emptyIcon` with `emptyLabel` for a centered empty state.
+Explore opens over the current list. Give destinations a `sectionIcon` and
+set `separated` on the first entry after a divider.
+
 Pinned items with `pinIcon` appear as compact shortcuts (up to seven); the
-full list retains rich rows, gated activation and swipe actions. `hidePin`
+overflow panel retains rich rows, gated activation and swipe actions. Group pins
+by assigning `pinGroup` labels; ungrouped pins appear first. `hidePin`
 suppresses a saved shortcut without removing it from storage. Keep the source
 node pinnable in the base snapshot.
 

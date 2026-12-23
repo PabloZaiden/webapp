@@ -101,9 +101,14 @@ export interface SidebarNode {
   action?: SidebarAction | SidebarSectionAction;
   /** Top-level sections outside the initial list. Shortcuts open through a section action. */
   destination?: "explore" | "shortcut";
+  /** Fixed page heading or group label. Ordinary sections remain collapsible. */
+  sectionStyle?: "heading" | "label";
+  sectionIcon?: ReactNode;
+  separated?: boolean;
   /** Route-backed item whose children replace the list when selected. */
   drillDown?: boolean;
   emptyLabel?: string;
+  emptyIcon?: ReactNode;
   actions?: ActionMenuItem[];
   /** Overrides sidebar context-menu and renderer actions; title-bar actions continue to use `actions`. */
   contextActions?: ActionMenuItem[];
@@ -113,6 +118,7 @@ export interface SidebarNode {
   pinId?: string;
   /** Compact shortcut artwork. Pins without it remain in the full pinned list. */
   pinIcon?: ReactNode;
+  pinGroup?: string;
   /** Suppress the shortcut without changing the saved pin. */
   hidePin?: boolean;
   defaultCollapsed?: boolean;
