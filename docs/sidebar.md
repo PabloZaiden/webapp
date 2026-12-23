@@ -400,6 +400,10 @@ return {
 
 ## Persistent main-content overlay
 
+Use `WebAppRoot.mainFooter` for persistent controls that must reserve space
+below the route, such as call controls above a device's bottom inset. In a
+fullscreen popover these controls instead float at the bottom of the popover.
+
 Use optional `WebAppRoot.mainOverlay` for application-owned controls that should
 remain above the main content across navigation, outside route transitions and
 scrolling:

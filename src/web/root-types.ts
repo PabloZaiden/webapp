@@ -21,6 +21,7 @@ export type SettingsRowContentPlacement = "below" | "inline";
 export type SettingsCategory = {
   id: string;
   title: string;
+  icon?: ReactNode;
   keywords?: readonly string[];
 };
 
@@ -96,6 +97,7 @@ export interface WebAppRootProps {
   routes: Record<string, ReactNode | ((route: WebAppRoute) => ReactNode)>;
   /** Persistent overlay above main content, outside scrolling and route transitions. */
   mainOverlay?: ReactNode;
+  mainFooter?: ReactNode;
   header?: {
     renderTitle?: (ctx: HeaderContext) => ReactNode;
     getActions?: (ctx: HeaderContext) => ActionMenuItem[];

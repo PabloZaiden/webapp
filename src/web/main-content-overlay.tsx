@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
-export function MainContentOverlay({ mainRef, children }: {
+export function MainContentOverlay({ mainRef, children, footer }: {
   mainRef: RefObject<HTMLElement | null>;
   children: ReactNode;
+  footer?: ReactNode;
 }) {
   const [fullscreenLayer, setFullscreenLayer] = useState<HTMLElement | null>(null);
 
@@ -59,6 +60,7 @@ export function MainContentOverlay({ mainRef, children }: {
     };
   }, [mainRef]);
 
-  const overlay = <div className="wapp-main-overlay">{children}</div>;
-  return fullscreenLayer ? createPortal(overlay, fullscreenLayer) : overlay;
+  const dock = footer != null ? <div className="wapp-main-footer">{footer}</div> : null;
+  const overlay = <div className="wapp-main-overlay">{children}{fullscreenLayer && dock}</div>;
+  return fullscreenLayer ? createPortal(overlay, fullscreenLayer) : <>{dock}{overlay}</>;
 }

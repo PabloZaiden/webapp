@@ -44,6 +44,7 @@
   --wapp-viewport-height: 100vh;
   --wapp-motion-fast: 350ms;
   --wapp-motion-normal: 350ms;
+  --wapp-route-duration: 220ms;
   --wapp-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --wapp-motion-distance: 0.25rem;
   view-transition-name: none;
@@ -1302,19 +1303,28 @@ textarea::placeholder {
   pointer-events: auto;
 }
 
+.wapp-main-footer {
+  flex: none;
+  min-width: 0;
+}
+
+.wapp-main-overlay > .wapp-main-footer {
+  position: absolute;
+  inset: auto 0 0;
+}
+
 .wapp-main-header h1 {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: 1.125rem;
   font-weight: 600;
   text-transform: none;
 }
 
 .wapp-main-content {
-  view-transition-name: wapp-main-content;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -1338,25 +1348,27 @@ textarea::placeholder {
   flex-direction: column;
 }
 
-.wapp-route-view,
-.wapp-route-fade {
-  animation: wapp-fade-in var(--wapp-motion-normal) var(--wapp-motion-ease) both;
-}
-
-.wapp-native-route-transitions .wapp-route-view {
-  animation: none;
+.wapp-shell:not(.wapp-native-route-transitions) .wapp-route-view:not(:has([data-wapp-route-pending], .wapp-settings-content)),
+.wapp-shell:not(.wapp-native-route-transitions) .wapp-settings-content > div,
+.wapp-route-delayed:not(:has([data-wapp-route-pending])) > .wapp-route-view,
+.wapp-settings-content.wapp-route-delayed:not(:has([data-wapp-route-pending])) > div {
+  animation: wapp-fade-in var(--wapp-route-duration) ease-in-out both;
 }
 
 ::view-transition {
   pointer-events: none;
 }
 
+::view-transition-group(wapp-main-content) {
+  animation-duration: var(--wapp-route-duration);
+}
+
 ::view-transition-old(wapp-main-content) {
-  animation: wapp-view-transition-old var(--wapp-motion-normal) var(--wapp-motion-ease) both;
+  animation: wapp-view-transition-old var(--wapp-route-duration) ease-in-out both;
 }
 
 ::view-transition-new(wapp-main-content) {
-  animation: wapp-view-transition-new var(--wapp-motion-normal) var(--wapp-motion-ease) both;
+  animation: wapp-view-transition-new var(--wapp-route-duration) ease-in-out both;
 }
 
 @keyframes wapp-view-transition-old {
@@ -1580,7 +1592,7 @@ textarea::placeholder {
 
 .wapp-panel-header h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   font-weight: 600;
   line-height: 1.75rem;
 }
@@ -1845,7 +1857,8 @@ textarea::placeholder {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
+  font-weight: 550;
 }
 
 .wapp-data-list-row-main small,
@@ -2136,9 +2149,9 @@ textarea::placeholder {
   z-index: 1000;
   min-width: 11.25rem;
   overflow: hidden;
-  border: 1px solid var(--wapp-border);
-  border-radius: 0.5rem;
-  background: var(--wapp-surface);
+  border: 1px solid var(--wapp-border-soft);
+  border-radius: var(--wapp-panel-radius, 0.75rem);
+  background: var(--wapp-surface-raised);
   box-shadow: 0 16px 36px rgb(15 23 42 / 0.18);
 }
 
@@ -2553,6 +2566,39 @@ textarea::placeholder {
   justify-self: end;
 }
 
+.wapp-mode-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: var(--wapp-control-radius, 0.625rem);
+  background: var(--wapp-surface-inset);
+}
+
+.wapp-mode-picker label {
+  position: relative;
+  padding: 0.5rem clamp(0.5rem, 2vw, 1rem);
+  color: var(--wapp-muted);
+  cursor: pointer;
+  border-radius: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.wapp-mode-picker label:has(:checked) {
+  background: var(--wapp-sidebar-active-bg);
+  color: var(--wapp-sidebar-active-text);
+}
+
+.wapp-mode-picker label:has(:focus-visible) {
+  outline: 2px solid var(--wapp-primary);
+}
+
+.wapp-mode-picker label:has(:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .wapp-theme-picker {
   container: wapp-themes / inline-size;
   min-width: 0;
@@ -2613,6 +2659,7 @@ textarea::placeholder {
   opacity: 0.6;
 }
 
+.wapp-mode-picker input,
 .wapp-theme-choice input {
   position: absolute;
   width: 1px;
@@ -2626,7 +2673,8 @@ textarea::placeholder {
 
 .wapp-theme-preview {
   display: flex;
-  height: 5.25rem;
+  height: 4.375rem;
+  border-radius: var(--wapp-control-radius, 0.625rem);
   overflow: hidden;
   text-align: left;
 }
@@ -2716,7 +2764,8 @@ textarea::placeholder {
 }
 
 .wapp-settings.wapp-settings-with-search {
-  grid-template-columns: 13.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(13.5rem, 15.625rem) minmax(0, 1fr);
+  column-gap: clamp(2rem, 4vw, 3.375rem);
 }
 
 .wapp-settings-sidebar {
@@ -2737,8 +2786,11 @@ textarea::placeholder {
 }
 
 .wapp-settings-nav button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   border: 0;
-  border-radius: 0.375rem;
+  border-radius: var(--wapp-control-radius, 0.5625rem);
   background: transparent;
   color: var(--wapp-muted);
   text-align: left;
@@ -2747,10 +2799,20 @@ textarea::placeholder {
   cursor: pointer;
 }
 
-.wapp-settings-nav button:hover,
-.wapp-settings-nav button[aria-current="page"] {
+.wapp-settings-nav-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.wapp-settings-nav button:hover {
   color: var(--wapp-text);
   background: var(--wapp-surface-pill);
+}
+
+.wapp-settings-nav button[aria-current="page"] {
+  color: var(--wapp-sidebar-active-text);
+  background: var(--wapp-sidebar-active-bg);
+  font-weight: 600;
 }
 
 .wapp-settings-search-results {
@@ -3000,7 +3062,7 @@ textarea::placeholder {
 
 .wapp-form-section-heading > h3 {
   margin: 0 0 0.75rem;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 
@@ -3013,8 +3075,8 @@ textarea::placeholder {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.875rem;
   min-width: 0;
-  border: 1px solid var(--wapp-border-muted);
-  border-radius: 0.625rem;
+  border: var(--wapp-panel-border-width, 1px) solid var(--wapp-border-soft);
+  border-radius: var(--wapp-panel-radius, 0.75rem);
   background: var(--wapp-surface);
   padding: 1rem;
 }

@@ -416,8 +416,9 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
           ) : (
             <>
               <nav className="wapp-settings-nav" aria-label="Settings categories">
-                {categories.map(({ id, title }) => (
+                {categories.map(({ id, title, icon }) => (
                   <button key={id} type="button" aria-current={category === id ? "page" : undefined} onClick={() => handleCategorySelect(id)}>
+                    {icon && <span className="wapp-settings-nav-icon" aria-hidden="true">{icon}</span>}
                     {title}
                   </button>
                 ))}

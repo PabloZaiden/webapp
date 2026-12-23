@@ -159,6 +159,12 @@ relocate framework DOM.
 
 ## Main content primitives
 
+Use `<LoadingState routePending />` for the initial route load only. The
+shell briefly holds the outgoing snapshot while this marker is present.
+Slow routes show their loading state, then fade in when it is replaced by
+content, an empty state or an error. Do not mark background refreshes or
+independently loading panels as pending.
+
 Use these first:
 
 | Component | Use |
