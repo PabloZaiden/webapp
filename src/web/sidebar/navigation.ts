@@ -69,6 +69,7 @@ export function useSidebarNavigation({ snapshot, items, results, route, navigate
     : [scope]);
   return {
     nodes, showSection, selectRoute, panel, setPanel,
+    searchSummary: results?.length ? home.find((node) => node.sectionStyle === "heading") : undefined,
     explore: destinations.filter((node) => node.destination === "explore"),
     scopeId: scope?.id,
   };

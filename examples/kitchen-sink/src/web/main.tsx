@@ -136,6 +136,7 @@ function KitchenSinkApp() {
       type: "section",
       id: "projects",
       title: "Projects",
+      sectionStyle: "heading",
       badge: String(projects.length),
       children: projects.map((project) => ({
         type: "item",

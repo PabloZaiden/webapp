@@ -56,7 +56,7 @@ export const DEFAULT_APPEARANCE_THEME_ID = "rounded-graphite";
 export const WEBAPP_THEMES: readonly AppearanceTheme[] = [
   { id: DEFAULT_APPEARANCE_THEME_ID, name: "Rounded Graphite", style: {
     light: { ...graphite.light, ...roundedSidebar },
-    dark: { ...graphite.dark, ...roundedSidebar },
+    dark: { ...graphite.dark, ...roundedSidebar, "--wapp-sidebar-accent": "#72d3ff" },
   } },
   { id: "original", name: "Original" },
   { id: "graphite", name: "Graphite", style: graphite },

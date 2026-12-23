@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { OverflowIcon } from "../components";
+import { isTopmostOverlayElement, MenuOwner, ownedMenus } from "../overlay";
 import { routeMatches } from "../routing";
 import { SidebarTree, type SidebarTreeProps } from "../sidebar-tree";
 import type { SidebarNavigation } from "./navigation";
@@ -21,17 +22,40 @@ type BrowserProps = SidebarBrowserProps & Omit<SidebarTreeProps, "showSection"> 
   visible: boolean;
 };
 
+function groupPins(pins: SidebarNode[]): SidebarNode[] {
+  if (!pins.some((pin) => pin.pinGroup)) return pins;
+  const groups = new Map<string, SidebarNode[]>();
+  const other = pins.filter((pin) => !pin.pinGroup);
+  if (other.length) groups.set("Other pins", other);
+  for (const pin of pins) {
+    const title = pin.pinGroup;
+    if (!title) continue;
+    const group = groups.get(title) ?? [];
+    group.push(pin);
+    groups.set(title, group);
+  }
+  return Array.from(groups, ([title, children]) => ({
+    id: `pins:${title}`, type: "section", sectionStyle: "label", title, children,
+  }));
+}
+
+function Chevron() {
+  return <svg className="wapp-svg wapp-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>;
+}
+
 export function SidebarBrowser({
   sidebarNavigation: navigation, sidebarHomeTitle = "Home", sidebarFooterAction: action,
   pins, pinTitle, search, runAction, bottom, status, visible, ...tree
 }: BrowserProps) {
-  const { panel, setPanel, showSection } = navigation;
+  const { panel, setPanel, showSection, searchSummary } = navigation;
   const scroll = useRef<HTMLDivElement>(null);
-  const focusList = useRef(false);
+  const popover = useRef<HTMLDivElement>(null);
+  const pinTrigger = useRef<HTMLButtonElement>(null);
+  const exploreTrigger = useRef<HTMLButtonElement>(null);
   const homeScroll = useRef(0);
   const scopeScroll = useRef(0);
   const scope = navigation.scopeId;
-  const home = !scope && !tree.searchActive && !panel;
+  const home = !scope && !tree.searchActive;
   const shortcuts = pins.filter((node) => node.pinIcon != null && !node.onActivate).slice(0, 7);
   const explore = navigation.explore;
   const menu = panel === "explore" ? explore : pins;
@@ -44,12 +68,37 @@ export function SidebarBrowser({
   useLayoutEffect(() => { scopeScroll.current = 0; }, [scope]);
   useLayoutEffect(() => {
     if (!scroll.current) return;
-    scroll.current.scrollTop = home ? homeScroll.current : panel || tree.searchActive ? 0 : scopeScroll.current;
-    if (focusList.current) {
-      scroll.current.focus({ preventScroll: true });
-      focusList.current = false;
+    scroll.current.scrollTop = home ? homeScroll.current : tree.searchActive ? 0 : scopeScroll.current;
+  }, [home, scope, search, tree.searchActive]);
+
+  // Keep the popup within the drawer's focus boundary. Row menus portal to the body.
+  useEffect(() => {
+    if (!panel || !popover.current) return;
+    const surface = popover.current;
+    const trigger = panel === "pins" ? pinTrigger.current : exploreTrigger.current;
+    surface.focus({ preventScroll: true });
+    function dismiss(event: Event) {
+      const target = event.target;
+      if (!(target instanceof Element) || surface.contains(target) || trigger?.contains(target)
+        || ownedMenus(surface).some((menu) => menu.contains(target))) return;
+      setPanel(null);
     }
-  }, [home, panel, scope, search, tree.searchActive]);
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || isTopmostOverlayElement(surface) === false
+        || ownedMenus(surface).length) return;
+      event.preventDefault();
+      setPanel(null);
+      trigger?.focus({ preventScroll: true });
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [panel, setPanel]);
 
   return <>
     {pins.length > 0 && <nav className="wapp-pin-shelf" aria-label={pinTitle}>
@@ -62,48 +111,54 @@ export function SidebarBrowser({
             {node.pinIcon}
           </button>
         ))}
-        <button type="button" title={`All ${pinTitle.toLowerCase()}`} aria-label={`All ${pinTitle.toLowerCase()}`}
-          aria-expanded={panel === "pins"} onClick={(event) => {
-            focusList.current = event.detail === 0;
-            setPanel(panel === "pins" ? null : "pins");
-          }}>
+        <button ref={pinTrigger} type="button" title={`All ${pinTitle.toLowerCase()}`} aria-label={`All ${pinTitle.toLowerCase()}`}
+          aria-expanded={panel === "pins"} onClick={() => setPanel(panel === "pins" ? null : "pins")}>
           <OverflowIcon />
         </button>
       </div>
     </nav>}
-    {panel || (scope && !tree.searchActive) ? (
-      <button type="button" className="wapp-sidebar-back" onClick={() => panel ? setPanel(null) : showSection(null)}>
-        {panel ? "‹ Back" : `‹ Back to ${sidebarHomeTitle}`}
-      </button>
-    ) : null}
-    <div ref={scroll} className="wapp-sidebar-scroll" tabIndex={-1} onScroll={(event) => {
-      if (home) homeScroll.current = event.currentTarget.scrollTop;
-      else if (!panel && !tree.searchActive) scopeScroll.current = event.currentTarget.scrollTop;
-    }}>
-      {status}
-      {panel === "explore" ? <nav className="wapp-explore-list" aria-label="Explore">
-        {explore.map((node) => <button type="button" key={node.id} onClick={() => showSection(node.id)}>
-          {node.title}<span aria-hidden="true">›</span>
-        </button>)}
-      </nav> : panel === "pins" ? (
-        <SidebarTree {...tree} key="pins" nodes={pins} searchActive={false} showSection={showSection} />
-      ) : tree.searchActive && !tree.nodes.length ? (
-        <div className="wapp-sidebar-empty">No results</div>
-      ) : <SidebarTree {...tree} key={tree.searchActive ? "search" : `section:${scope ?? ""}`} showSection={showSection} />}
+    <div className="wapp-sidebar-body">
+      {scope && !tree.searchActive && (
+        <button type="button" className="wapp-sidebar-back" onClick={() => showSection(null)}>
+          <Chevron />Back to {sidebarHomeTitle}
+        </button>
+      )}
+      <div ref={scroll} className="wapp-sidebar-scroll" tabIndex={-1} onScroll={(event) => {
+        if (home) homeScroll.current = event.currentTarget.scrollTop;
+        else if (!tree.searchActive) scopeScroll.current = event.currentTarget.scrollTop;
+      }}>
+        {status}
+        {tree.searchActive && !tree.nodes.length ? (
+          <div className="wapp-sidebar-empty">No results</div>
+        ) : <MenuOwner.Provider value={scroll}>
+          <SidebarTree {...tree} key={tree.searchActive ? "search" : `section:${scope ?? ""}`} showSection={showSection} />
+        </MenuOwner.Provider>}
+        {searchSummary && <button type="button" className="wapp-sidebar-summary" onClick={() => showSection(null)}>
+          {searchSummary.sectionIcon}{searchSummary.title}<span>{searchSummary.badge}</span>
+        </button>}
+      </div>
+      {bottom}
+      {panel && <div ref={popover} tabIndex={-1} role="region" aria-label={panel === "pins" ? pinTitle : "Explore"}
+        className={`wapp-sidebar-popover wapp-sidebar-${panel}`}>
+        {panel === "explore" ? <nav className="wapp-explore-list" aria-label="Explore">
+          {explore.map((node) => <button type="button" key={node.id} className={node.separated ? "separated" : undefined}
+            onClick={() => showSection(node.id)}>
+            {node.sectionIcon}{node.title}<Chevron />
+          </button>)}
+        </nav> : <MenuOwner.Provider value={popover}>
+          <SidebarTree {...tree} nodes={groupPins(pins)} searchActive={false} showSection={showSection} />
+        </MenuOwner.Provider>}
+      </div>}
     </div>
-    {bottom}
     {hasFooter && <nav className="wapp-sidebar-dock" aria-label="Sidebar actions">
-      {explore.length > 0 && <button type="button" aria-expanded={panel === "explore"}
-        onClick={(event) => {
-          focusList.current = event.detail === 0;
-          setPanel(panel === "explore" ? null : "explore");
-        }}>
+      {explore.length > 0 && <button ref={exploreTrigger} type="button" aria-expanded={panel === "explore"}
+        onClick={() => setPanel(panel === "explore" ? null : "explore")}>
         <svg className="wapp-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v12H3Z" /></svg>
-        Explore
+        Explore<Chevron />
       </button>}
       {action && <button type="button" disabled={action.disabled || action.busy} aria-busy={action.busy || undefined}
         title={action.title} onClick={() => runAction(action)}>
-        {action.icon === "+" ? <span aria-hidden="true">+</span> : action.icon}{action.label ?? action.title}
+        {action.icon === "+" ? <svg className="wapp-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg> : action.icon}{action.label ?? action.title}
       </button>}
     </nav>}
   </>;

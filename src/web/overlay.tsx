@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { MOTION_FAST_MS, usePresence, type MotionPresenceState } from "./motion";
 
 const FOCUSABLE_SELECTOR = [
@@ -22,6 +22,26 @@ type OverlayRecord = {
 
 const overlayStack: OverlayRecord[] = [];
 const overlayListeners = new Set<() => void>();
+
+// Menus portal to the body to avoid clipping by the transformed mobile drawer.
+export const MenuOwner = createContext<RefObject<HTMLElement | null> | null>(null);
+const menuOwners = new Map<HTMLElement, HTMLElement>();
+
+export function useMenuPortal(open: boolean) {
+  const owner = useContext(MenuOwner);
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const menu = ref.current;
+    if (!open || !menu || !owner?.current) return;
+    menuOwners.set(menu, owner.current);
+    return () => { menuOwners.delete(menu); };
+  }, [open, owner]);
+  return ref;
+}
+
+export function ownedMenus(surface: HTMLElement): HTMLElement[] {
+  return Array.from(menuOwners.keys()).filter((menu) => surface.contains(menuOwners.get(menu) ?? null));
+}
 
 export function useBlockingOverlay(except?: RefObject<HTMLElement | null>): boolean {
   return useSyncExternalStore(
@@ -327,7 +347,9 @@ export function useOverlayLifecycle({
       focusTarget(surface, preferred).focus();
     };
     const handleFocusIn = (event: FocusEvent) => {
-      if (!isTopmostOverlay(token) || !(event.target instanceof Node) || surface.contains(event.target)) {
+      const target = event.target;
+      if (!isTopmostOverlay(token) || !(target instanceof Node) || surface.contains(target)
+        || ownedMenus(surface).some((menu) => menu.contains(target))) {
         return;
       }
       focusCurrentSurface();
@@ -337,7 +359,7 @@ export function useOverlayLifecycle({
         return;
       }
       if (event.key === "Escape") {
-        if (!onEscapeRef.current) {
+        if (!onEscapeRef.current || ownedMenus(surface).length) {
           return;
         }
         event.preventDefault();
@@ -349,14 +371,16 @@ export function useOverlayLifecycle({
         return;
       }
 
-      const focusable = focusableElements(surface);
+      const menus = ownedMenus(surface);
+      const focusable = [...focusableElements(surface), ...menus.flatMap(focusableElements)];
       if (focusable.length === 0) {
         event.preventDefault();
         surface.focus();
         return;
       }
       const activeElement = document.activeElement;
-      if (!(activeElement instanceof Node) || activeElement === surface || !surface.contains(activeElement)) {
+      if (!(activeElement instanceof Node) || activeElement === surface
+        || (!surface.contains(activeElement) && !menus.some((menu) => menu.contains(activeElement)))) {
         event.preventDefault();
         (event.shiftKey ? focusable.at(-1) : focusable[0])?.focus();
         return;

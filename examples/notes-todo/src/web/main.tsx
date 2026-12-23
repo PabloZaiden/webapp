@@ -441,7 +441,7 @@ function NotesTodoApp({ authEnabled }: { authEnabled: boolean }) {
         type: "item", id: `section:${section.id}`, title: section.title,
         subtitle: section.parentId ? sectionTitle(sections, section.parentId) : `${listNotes.length} notes`,
         route: { view: "section", sectionId: section.id },
-        pinnable: true, pinIcon: section.title.slice(0, 1).toUpperCase(), drillDown: true,
+        pinnable: true, pinIcon: section.title.slice(0, 1).toUpperCase(), pinGroup: "Lists", drillDown: true,
         badge: `${listTodos.length} open`, badgeAppearance: "text", actions: sectionActions(section),
         children: [
           { type: "section", id: `tasks:${section.id}`, title: "Tasks", children: listTodos, emptyLabel: "All caught up",
@@ -452,7 +452,7 @@ function NotesTodoApp({ authEnabled }: { authEnabled: boolean }) {
       };
     });
     const nodes: SidebarNode[] = [
-      { type: "section", id: "open", title: "Open tasks", badge: String(todoItems.length), children: todoItems, emptyLabel: "All caught up" },
+      { type: "section", id: "open", title: "Open tasks", sectionStyle: "heading", badge: String(todoItems.length), children: todoItems, emptyLabel: "All caught up" },
       {
         type: "section",
         id: "lists",

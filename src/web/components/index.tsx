@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import { createPortal } from "react-dom";
 import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/types";
 import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
-import { isTopmostOverlayElement, useOverlayLifecycle } from "../overlay";
+import { isTopmostOverlayElement, useMenuPortal, useOverlayLifecycle } from "../overlay";
 import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, splitQuickActionMenuItems, submitActionMenuForm } from "../action-menu-item";
 import {
   invokeActionMenuItem,
@@ -1316,7 +1316,7 @@ export function ActionMenu({
   const menuId = useId();
   const presence = usePresence(open);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useMenuPortal(open && presence.mounted);
   const [style, setStyle] = useState<CSSProperties>({ position: "fixed", top: -9999, left: -9999 });
   const close = useCallback(() => setOpen(false), []);
 
@@ -1445,10 +1445,10 @@ export function ContextMenu({
     };
   }, [nativeHost, position]);
 
-  const menuRef = useRef<HTMLDivElement>(null);
   const presence = usePresence(Boolean(webPosition));
   const [renderPosition, setRenderPosition] = useState(webPosition);
   const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(webPosition ? hiddenMenuStyle(webPosition) : null);
+  const menuRef = useMenuPortal(Boolean(webPosition && presence.mounted && renderPosition && menuStyle));
 
   useEffect(() => {
     if (webPosition) {
