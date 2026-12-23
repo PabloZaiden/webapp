@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { OverflowIcon } from "../components";
-import { isTopmostOverlayElement } from "../overlay";
+import { isTopmostOverlayElement, MenuOwner, ownedMenus } from "../overlay";
 import { routeMatches } from "../routing";
 import { SidebarTree, type SidebarTreeProps } from "../sidebar-tree";
 import type { SidebarNavigation } from "./navigation";
@@ -80,12 +80,12 @@ export function SidebarBrowser({
     function dismiss(event: Event) {
       const target = event.target;
       if (!(target instanceof Element) || surface.contains(target) || trigger?.contains(target)
-        || target.closest(".wapp-action-menu")) return;
+        || ownedMenus(surface).some((menu) => menu.contains(target))) return;
       setPanel(null);
     }
     function escape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented || isTopmostOverlayElement(surface) === false
-        || document.querySelector('.wapp-action-menu:not([aria-hidden="true"])')) return;
+        || ownedMenus(surface).length) return;
       event.preventDefault();
       setPanel(null);
       trigger?.focus({ preventScroll: true });
@@ -130,7 +130,9 @@ export function SidebarBrowser({
         {status}
         {tree.searchActive && !tree.nodes.length ? (
           <div className="wapp-sidebar-empty">No results</div>
-        ) : <SidebarTree {...tree} key={tree.searchActive ? "search" : `section:${scope ?? ""}`} showSection={showSection} />}
+        ) : <MenuOwner.Provider value={scroll}>
+          <SidebarTree {...tree} key={tree.searchActive ? "search" : `section:${scope ?? ""}`} showSection={showSection} />
+        </MenuOwner.Provider>}
         {searchSummary && <button type="button" className="wapp-sidebar-summary" onClick={() => showSection(null)}>
           {searchSummary.sectionIcon}{searchSummary.title}<span>{searchSummary.badge}</span>
         </button>}
@@ -143,7 +145,9 @@ export function SidebarBrowser({
             onClick={() => showSection(node.id)}>
             {node.sectionIcon}{node.title}<Chevron />
           </button>)}
-        </nav> : <SidebarTree {...tree} nodes={groupPins(pins)} searchActive={false} showSection={showSection} />}
+        </nav> : <MenuOwner.Provider value={popover}>
+          <SidebarTree {...tree} nodes={groupPins(pins)} searchActive={false} showSection={showSection} />
+        </MenuOwner.Provider>}
       </div>}
     </div>
     {hasFooter && <nav className="wapp-sidebar-dock" aria-label="Sidebar actions">

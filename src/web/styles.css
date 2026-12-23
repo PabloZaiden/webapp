@@ -774,10 +774,6 @@ textarea::placeholder {
   color: var(--wapp-sidebar-active-text);
 }
 
-.wapp-sidebar .wapp-sidebar-item {
-  border-radius: 0.5rem;
-}
-
 .wapp-sidebar .wapp-sidebar-item.active {
   position: relative;
 }
@@ -955,7 +951,7 @@ textarea::placeholder {
 .wapp-sidebar-detail {
   display: flex;
   align-items: center;
-  border-radius: 0.5rem;
+  border-radius: var(--wapp-control-radius, 0.5rem);
 }
 
 .wapp-sidebar-detail:has(.wapp-sidebar-item.active) {
