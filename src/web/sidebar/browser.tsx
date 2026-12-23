@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { FocusPreservingButton } from "../components/focus-preserving-button";
 import { isTopmostOverlayElement, MenuOwner, ownedMenus } from "../overlay";
 import { routeMatches, routeToHash } from "../routing";
 import { SidebarTree, type SidebarTreeProps } from "../sidebar-tree";
@@ -158,23 +159,25 @@ export function SidebarBrowser({
       {searchField}
       {pinEditor && <nav className="wapp-pin-shelf" aria-label={pinTitle}>
         {shortcuts.length > 0 && <div className="wapp-pin-shortcuts">
-          {shortcuts.map((node) => (
-            <button key={node.id} type="button" title={node.title} aria-label={node.title}
-              aria-current={routeMatches(node.route, tree.route) ? "page" : undefined}
+          {shortcuts.map((node) => {
+            const openDetail = navigation.detailPinId === (node.pinId ?? node.id);
+            const current = routeMatches(node.route, tree.route) && (!node.drillDown || openDetail);
+            return <button key={node.id} type="button" title={node.title} aria-label={node.title}
+              aria-current={current ? "page" : undefined}
               onClick={() => {
                 if (!node.route) return;
-                if (navigation.detailPinId === (node.pinId ?? node.id)) navigation.reset();
+                if (openDetail) navigation.reset();
                 else tree.navigate(node.route);
               }}>
               {node.pinIcon}
-            </button>
-          ))}
+            </button>;
+          })}
         </div>}
-        <button ref={pinTrigger} type="button" className={`wapp-pin-trigger${pins.length ? " filled" : ""}`} title={pinLabel} aria-label={pinLabel}
-          aria-expanded={panel === "pins"} onClick={() => panel === "pins" ? navigation.reset() : setPanel("pins")}>
+        <FocusPreservingButton ref={pinTrigger} className={`wapp-pin-trigger${pins.length ? " filled" : ""}`} title={pinLabel} aria-label={pinLabel}
+          aria-expanded={panel === "pins"} onClick={() => setPanel(panel === "pins" ? null : "pins")}>
           <PinIcon filled={!!pins.length} />
           {overflow > 0 && <span>+{overflow}</span>}
-        </button>
+        </FocusPreservingButton>
       </nav>}
     </div>}
     <div className="wapp-sidebar-body">

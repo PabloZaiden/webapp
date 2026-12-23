@@ -121,9 +121,10 @@ set `separated` on the first entry after a divider.
 
 Pinned items with `pinIcon` appear beside search (up to six). `pinPriority` puts
 frequent types first without changing the saved order. Focus search to expand
-it over the shortcuts. The pin button opens the full list and editor. Pressing
-it again or selecting the shortcut for the current sidebar detail returns to
-the initial list without changing the main view. Items with
+it over the shortcuts. The pin button toggles the full list and editor without
+changing the underlying sidebar scope or search. Selecting the shortcut for
+the current sidebar detail again returns to the initial list and clears its
+highlight without changing the main view. Items with
 an activation gate stay in the full list only. Group pins by assigning `pinGroup`
 labels and `pinGroupIcon` artwork; ungrouped pins appear first. Custom renderers
 can use `pinned` to include the mark with `SidebarItemContent.titleIcon`. `hidePin`
