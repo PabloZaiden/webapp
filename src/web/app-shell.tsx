@@ -13,7 +13,7 @@ import { nativeMenuAction, useNativeToolbar } from "./native-toolbar";
 import { useNativeHeaderLayout } from "./native-header-layout";
 import { useTheme } from "./theme";
 import { RecoverableImage } from "./image-recovery";
-import type { HeaderPrimaryAction } from "./root-types";
+import type { HeaderPrimaryAction, WebAppRootProps } from "./root-types";
 
 const EMPTY_PRIMARY_ACTIONS: HeaderPrimaryAction[] = [];
 const EMPTY_PRIMARY_SOURCE = {
@@ -72,6 +72,7 @@ export interface AppShellProps extends SidebarBrowserProps {
   homeRoute: WebAppRoute;
   topActions: SidebarAction[];
   sidebarBottomContent?: ReactNode;
+  sidebarFooter?: WebAppRootProps["sidebar"]["footer"];
   sidebarStatus?: ReactNode;
   mainOverlay?: ReactNode;
   nodes: SidebarNode[];
@@ -106,6 +107,7 @@ export function AppShell({
   homeRoute,
   topActions,
   sidebarBottomContent,
+  sidebarFooter,
   sidebarStatus,
   mainOverlay,
   nodes,
@@ -331,6 +333,7 @@ export function AppShell({
         <aside
           ref={sidebarRef}
           id="wapp-sidebar"
+          data-compact-footer={sidebarFooter === undefined ? undefined : true}
           tabIndex={-1}
           style={nativeLayout.sidebar}
           className="wapp-sidebar"
@@ -402,7 +405,11 @@ export function AppShell({
             {sidebarBottomContent != null && sidebarBottomContent !== false ? (
               <div className="wapp-sidebar-bottom-content">{sidebarBottomContent}</div>
             ) : null}
-            <div className="wapp-sidebar-footer">v{effectiveVersion}<button type="button" aria-label="Reload" onClick={() => window.location.reload()}><Icon name="refresh" /></button></div>
+            {sidebarFooter !== false && <div className="wapp-sidebar-footer">
+              {sidebarFooter === undefined && `v${effectiveVersion}`}
+              <button type="button" aria-label="Reload"
+                onClick={sidebarFooter?.onReload ?? (() => window.location.reload())}><Icon name="refresh" /></button>
+            </div>}
           </>}
         />
         </aside>

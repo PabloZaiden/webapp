@@ -420,6 +420,11 @@ textarea::placeholder {
   container-type: inline-size;
 }
 
+.wapp-sidebar[data-compact-footer] > .wapp-sidebar-tools:first-child {
+  --wapp-sidebar-tools-gap: max(0px, 0.5rem - var(--wapp-sidebar-safe-area-top, var(--wapp-safe-area-top)));
+  margin-top: var(--wapp-sidebar-tools-gap);
+}
+
 .wapp-sidebar-tools > .wapp-search {
   min-width: 0;
   flex: 1;
@@ -949,7 +954,7 @@ textarea::placeholder {
   font-size: 0.75rem;
 }
 
-.wapp-sidebar-body:last-child .wapp-sidebar-footer {
+.wapp-sidebar:not([data-compact-footer]) > .wapp-sidebar-body:last-child .wapp-sidebar-footer {
   padding-bottom: var(--wapp-safe-area-bottom);
 }
 
@@ -980,6 +985,21 @@ textarea::placeholder {
   margin: 0 0.625rem;
   padding: 0 0 var(--wapp-safe-area-bottom);
   border-top: 1px solid var(--wapp-border-soft);
+}
+
+.wapp-sidebar[data-compact-footer] .wapp-sidebar-footer {
+  justify-content: flex-end;
+  padding-inline-end: 0.625rem;
+}
+
+.wapp-sidebar[data-compact-footer] .wapp-sidebar-dock {
+  border-top: 0;
+  min-height: 3.25rem;
+  padding-block: 0.375rem max(0.375rem, var(--wapp-safe-area-bottom));
+}
+
+.wapp-sidebar[data-compact-footer] > .wapp-sidebar-body:last-child {
+  padding-bottom: var(--wapp-safe-area-bottom);
 }
 
 .wapp-sidebar-detail {
@@ -1068,7 +1088,7 @@ textarea::placeholder {
 .wapp-pin-trigger span {
   position: absolute;
   right: -0.25rem;
-  top: -0.3125rem;
+  top: max(-0.3125rem, 0px - var(--wapp-sidebar-tools-gap, 0.5rem));
   background: var(--sidebar-accent);
   color: var(--wapp-sidebar-bg);
   font-size: 0.625rem;
