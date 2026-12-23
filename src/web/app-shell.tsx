@@ -117,6 +117,7 @@ export function AppShell({
   sidebarHomeTitle,
   sidebarFooterAction,
   pins,
+  pinEditor,
   pinTitle,
   search,
   onSearchChange,
@@ -363,33 +364,31 @@ export function AppShell({
             </div>
           </div>
         </div> : null}
-          {sidebarSearchEnabled ? (
+        <SidebarBrowser
+          sidebarNavigation={sidebarNavigation} sidebarHomeTitle={sidebarHomeTitle} sidebarFooterAction={sidebarFooterAction}
+          pins={pins} pinEditor={pinEditor} pinTitle={pinTitle} search={search} searchActive={searchActive} status={sidebarStatus}
+          searchField={sidebarSearchEnabled ? (
             <div className="wapp-search">
               <label className="sr-only" htmlFor={sidebarSearchId}>Search</label>
               <div className="wapp-search-input-wrap">
                 <Icon name="search" />
                 <input id={sidebarSearchId} ref={sidebarSearchInputRef} value={search} onInput={(event) => onSearchChange(event.currentTarget.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+                    event.stopPropagation();
+                    onSearchChange("");
+                    event.currentTarget.blur();
+                  }}
                   aria-keyshortcuts="Control+k Meta+k" placeholder="Search all" />
-                {!search && <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>}
-                {search.length > 0 ? (
-                  <button
-                    type="button"
-                    className="wapp-search-clear"
-                    aria-label="Clear search"
-                    onClick={() => {
-                      onSearchChange("");
-                      sidebarSearchInputRef.current?.focus();
-                    }}
-                  >
-                    ×
-                  </button>
-                ) : null}
+                <button type="button" className="wapp-search-clear" aria-label="Clear search"
+                  onClick={(event) => {
+                    onSearchChange("");
+                    event.currentTarget.blur();
+                    sidebarSearchInputRef.current?.blur();
+                  }}>×</button>
               </div>
             </div>
           ) : null}
-        <SidebarBrowser
-          sidebarNavigation={sidebarNavigation} sidebarHomeTitle={sidebarHomeTitle} sidebarFooterAction={sidebarFooterAction}
-          pins={pins} pinTitle={pinTitle} search={search} searchActive={searchActive} status={sidebarStatus}
           nodes={nodes} route={route} navigate={navigateFromSidebar} runAction={runSidebarHeaderAction}
           collapsed={collapsed} toggleCollapsed={toggleCollapsed} visible={isMobile ? drawerOpen : !sidebarCollapsed}
           bottom={<>

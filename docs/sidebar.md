@@ -109,17 +109,21 @@ const nodes: SidebarNode[] = [
 ]
 ```
 
-Use `homeTitle` for the Back label and `footerAction` for a frequent creation
-action. Use `sectionStyle: "heading"` for a fixed inbox title with an optional
+Use `homeTitle` for the accessible Back label and `footerAction` for a frequent
+creation action. Use `sectionStyle: "heading"` for a fixed inbox title with an optional
 `sectionIcon`, `badge` and a return shortcut below search results. Use `"label"`
-for a fixed group label. Other sections with children are collapsible. A section
+for a fixed group label or `"hidden"` to show the title only in search results.
+Destinations have a fixed heading. Other sections with children are collapsible. A section
 can pair an `emptyIcon` with `emptyLabel` for a centered empty state.
 Explore opens over the current list. Give destinations a `sectionIcon` and
 set `separated` on the first entry after a divider.
 
-Pinned items with `pinIcon` appear as compact shortcuts (up to seven); the
-overflow panel retains rich rows, gated activation and swipe actions. Group pins
-by assigning `pinGroup` labels; ungrouped pins appear first. `hidePin`
+Pinned items with `pinIcon` appear beside search (up to six). `pinPriority` puts
+frequent types first without changing the saved order. Focus search to expand
+it over the shortcuts. The pin button opens the full list and editor. Items with
+an activation gate stay in the full list only. Group pins by assigning `pinGroup`
+labels and `pinGroupIcon` artwork; ungrouped pins appear first. Custom renderers
+can use `pinned` to include the mark with `SidebarItemContent.titleIcon`. `hidePin`
 suppresses a saved shortcut without removing it from storage. Keep the source
 node pinnable in the base snapshot.
 

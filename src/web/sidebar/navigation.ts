@@ -66,7 +66,7 @@ export function useSidebarNavigation({ snapshot, items, results, route, navigate
 
   const nodes = results ?? (!scope ? home : scope.drillDown
     ? [{ ...scope, children: undefined }, ...scope.children ?? []]
-    : [scope]);
+    : [{ ...scope, sectionStyle: "heading" as const }]);
   return {
     nodes, showSection, selectRoute, panel, setPanel,
     searchSummary: results?.length ? home.find((node) => node.sectionStyle === "heading") : undefined,
