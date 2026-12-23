@@ -76,7 +76,7 @@ export interface AppShellProps extends SidebarBrowserProps {
   mainOverlay?: ReactNode;
   nodes: SidebarNode[];
   route: WebAppRoute;
-  navigate: (route: WebAppRoute) => boolean;
+  navigate: (route: WebAppRoute, onCommit?: () => void) => boolean;
   sidebarSearchEnabled: boolean;
   focusSearch: () => void;
   search: string;
@@ -220,7 +220,14 @@ export function AppShell({
     }
     closeSidebar();
   };
-  const navigateHome = () => navigateFromSidebar(homeRoute);
+  const navigateHome = () => {
+    const commit = () => {
+      sidebarNavigation.reset();
+      closeSidebar();
+    };
+    if (routeToHash(route) === routeToHash(homeRoute)) commit();
+    else navigate(homeRoute, commit);
+  };
   const nativeAppIcon = appIconSource && typeof window !== "undefined" && window.webappNativeToolbar
     ? new URL(appIconSource, window.location.href).href : undefined;
   const overflowById = new Map<string, ActionMenuItem>();

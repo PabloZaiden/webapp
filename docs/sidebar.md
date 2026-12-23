@@ -20,8 +20,9 @@ import appIcon from "./icons/app.png"; // SVG imports are supported too
 SVG and PNG sources inside a square rounded tile. When `appIcon` is omitted,
 the button uses the framework's Home glyph, matching the native toolbar's
 `house` fallback. Both presentations keep `appName` as the accessible name and
-tooltip, without displaying the name in the sidebar. Clicking the button still
-navigates to `homeRoute`. To use the same artwork for the
+tooltip, without displaying the name in the sidebar. The button opens `homeRoute`
+and returns the sidebar to its initial list, clearing search even if the app
+is already on that route. To use the same artwork for the
 sidebar and the PWA, import the local asset in both the frontend and server
 entrypoints and configure the server-side `web.icons` option described in
 [Framework-owned web document and PWA metadata](server.md#framework-owned-web-document-and-pwa-metadata).
@@ -120,7 +121,9 @@ set `separated` on the first entry after a divider.
 
 Pinned items with `pinIcon` appear beside search (up to six). `pinPriority` puts
 frequent types first without changing the saved order. Focus search to expand
-it over the shortcuts. The pin button opens the full list and editor. Items with
+it over the shortcuts. The pin button opens the full list and editor. Pressing
+it again or selecting the shortcut for the current sidebar detail returns to
+the initial list without changing the main view. Items with
 an activation gate stay in the full list only. Group pins by assigning `pinGroup`
 labels and `pinGroupIcon` artwork; ungrouped pins appear first. Custom renderers
 can use `pinned` to include the mark with `SidebarItemContent.titleIcon`. `hidePin`

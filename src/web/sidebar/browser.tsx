@@ -161,13 +161,17 @@ export function SidebarBrowser({
           {shortcuts.map((node) => (
             <button key={node.id} type="button" title={node.title} aria-label={node.title}
               aria-current={routeMatches(node.route, tree.route) ? "page" : undefined}
-              onClick={() => node.route && tree.navigate(node.route)}>
+              onClick={() => {
+                if (!node.route) return;
+                if (navigation.detailPinId === (node.pinId ?? node.id)) navigation.reset();
+                else tree.navigate(node.route);
+              }}>
               {node.pinIcon}
             </button>
           ))}
         </div>}
         <button ref={pinTrigger} type="button" className={`wapp-pin-trigger${pins.length ? " filled" : ""}`} title={pinLabel} aria-label={pinLabel}
-          aria-expanded={panel === "pins"} onClick={() => setPanel(panel === "pins" ? null : "pins")}>
+          aria-expanded={panel === "pins"} onClick={() => panel === "pins" ? navigation.reset() : setPanel("pins")}>
           <PinIcon filled={!!pins.length} />
           {overflow > 0 && <span>+{overflow}</span>}
         </button>
