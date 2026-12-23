@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { WebAppRoute } from "./sidebar/types";
 
-type ViewTransitionUpdate = () => void;
-type ViewTransitionStarter = (updateCallback: ViewTransitionUpdate) => unknown;
+type ViewTransitionStarter = (updateCallback: () => void | Promise<void>) => ViewTransition;
 type ViewTransitionScopeRef = { readonly current: HTMLElement | null };
 export const ROUTE_CHANGE_REQUEST = "wapp:route-change-request";
 let approvedHash: string | undefined;
@@ -87,23 +86,27 @@ function prefersReducedMotion(): boolean {
     && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function updateRoute(
-  setRoute: (route: WebAppRoute) => void,
-  route: WebAppRoute,
-  transitionScopeRef?: ViewTransitionScopeRef,
-): void {
-  const transitionScope = transitionScopeRef?.current;
-  const startViewTransition = transitionScope
-    ? (transitionScope as ViewTransitionElement).startViewTransition
-    : undefined;
-  const isDocumentHidden = typeof document !== "undefined" && document.visibilityState === "hidden";
-  if (typeof startViewTransition !== "function" || isDocumentHidden || prefersReducedMotion()) {
-    setRoute(route);
-    return;
-  }
+// Keep a fast fetch out of the incoming snapshot, but never hold a slow
+// destination behind an unresponsive snapshot instead of its loading UI.
+const MAX_SNAPSHOT_HOLD_MS = 180;
 
-  startViewTransition.call(transitionScope, () => {
-    flushSync(() => setRoute(route));
+function waitForRouteContent(scope: HTMLElement, signal: AbortSignal, skip: () => void): Promise<void> | undefined {
+  const pending = () => scope.querySelector("[data-wapp-route-pending]");
+  if (signal.aborted || !pending()) return;
+  return new Promise<void>((resolve) => {
+    const observer = new MutationObserver(() => { if (!pending()) finish(); });
+    const deadline = window.setTimeout(() => {
+      skip();
+      finish();
+    }, MAX_SNAPSHOT_HOLD_MS);
+    function finish() {
+      observer.disconnect();
+      window.clearTimeout(deadline);
+      signal.removeEventListener("abort", finish);
+      resolve();
+    }
+    observer.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-wapp-route-pending"] });
+    signal.addEventListener("abort", finish, { once: true });
   });
 }
 
@@ -120,8 +123,52 @@ function parseRoute(defaultRoute: WebAppRoute): WebAppRoute {
 export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTransitionScopeRef) {
   const [route, setRoute] = useState(() => parseRoute(defaultRoute));
   const committedHash = useRef(window.location.hash);
+  const activeTransition = useRef<AbortController | null>(null);
+  const currentView = useRef(route.view);
   const commitRoute = useCallback((nextRoute: WebAppRoute) => {
-    updateRoute(setRoute, nextRoute, transitionScopeRef);
+    activeTransition.current?.abort();
+    const main = transitionScopeRef?.current;
+    const categoryChange = currentView.current === "settings" && nextRoute.view === "settings";
+    const scope = categoryChange ? main?.querySelector<HTMLElement>(".wapp-settings-content") ?? main : main;
+    const commit = () => {
+      currentView.current = nextRoute.view;
+      setRoute(nextRoute);
+    };
+    if (!scope || document.hidden || prefersReducedMotion() || !supportsViewTransitions()) {
+      commit();
+      return;
+    }
+
+    const controller = new AbortController();
+    activeTransition.current = controller;
+    const update = () => {
+      // A skipped transition can still invoke its update callback.
+      if (controller.signal.aborted) return;
+      flushSync(commit);
+      return waitForRouteContent(scope, controller.signal, () => {
+        transition.skipTransition();
+        scope.classList.add("wapp-route-delayed");
+      });
+    };
+    main?.classList.remove("wapp-route-delayed");
+    scope.classList.remove("wapp-route-delayed");
+    scope.style.viewTransitionName = "wapp-main-content";
+    const start = (scope as ViewTransitionElement).startViewTransition;
+    const transition = start ? start.call(scope, update) : document.startViewTransition(update);
+    // Skipping a slow or superseded snapshot rejects ready even when finished resolves.
+    void transition.ready.catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+    });
+    const cleanup = () => {
+      if (activeTransition.current !== controller) return;
+      scope.style.removeProperty("view-transition-name");
+      activeTransition.current = null;
+    };
+    controller.signal.addEventListener("abort", () => {
+      transition.skipTransition();
+      cleanup();
+    }, { once: true });
+    void transition.finished.then(cleanup, cleanup);
   }, [transitionScopeRef]);
 
   useEffect(() => {
@@ -140,6 +187,8 @@ export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTra
     window.addEventListener("hashchange", listener);
     return () => window.removeEventListener("hashchange", listener);
   }, [commitRoute, defaultRoute]);
+
+  useEffect(() => () => activeTransition.current?.abort(), []);
 
   const navigate = useCallback((next: WebAppRoute, onCommit?: () => void) => {
     return replaceHashRoute(routeToHash(next), onCommit);

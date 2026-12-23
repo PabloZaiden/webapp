@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { CUSTOM_THEME_ID, CustomThemeSchema, type AppearancePreference, type AppearanceTheme } from "../../contracts";
-import { Button, ConfirmDialog, ErrorState, FormSection, Modal, Select, TextAreaField, TextField } from "../components";
+import { Button, ConfirmDialog, ErrorState, FormSection, Modal, TextAreaField, TextField } from "../components";
 import { isThemePreference, useTheme } from "../theme";
 import { useAsyncOperation } from "../async-operation";
 import { useAppearance } from "../appearance";
@@ -173,12 +173,13 @@ export function AppearanceSection() {
     <SettingsFieldRow
       settingId="wapp-appearance-color-mode"
       title="Color mode"
-      labelFor={themeId}
-      content={<Select id={themeId} value={preference} disabled={loading || disabled} onChange={(event) => void updateTheme(event.currentTarget.value)}>
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </Select>}
+      content={<div className="wapp-mode-picker" role="radiogroup" aria-label="Color mode">
+        {(["system", "light", "dark"] as const).map((mode) => <label key={mode}>
+          <input type="radio" name={themeId} value={mode} checked={preference === mode}
+            disabled={loading || disabled} onChange={() => void updateTheme(mode)} />
+          {mode === "system" ? "System" : mode === "light" ? "Light" : "Dark"}
+        </label>)}
+      </div>}
     />
     {error ? <ErrorState description={error.message} action={<Button type="button" disabled={loading} onClick={() => void retry()}>Retry</Button>} /> : null}
     {appearance.error ? <ErrorState description={appearance.error.message} action={<Button type="button" disabled={pending} onClick={() => void appearance.retry()}>Retry</Button>} /> : null}

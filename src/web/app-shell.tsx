@@ -75,6 +75,7 @@ export interface AppShellProps extends SidebarBrowserProps {
   sidebarFooter?: WebAppRootProps["sidebar"]["footer"];
   sidebarStatus?: ReactNode;
   mainOverlay?: ReactNode;
+  mainFooter?: ReactNode;
   nodes: SidebarNode[];
   route: WebAppRoute;
   navigate: (route: WebAppRoute, onCommit?: () => void) => boolean;
@@ -110,6 +111,7 @@ export function AppShell({
   sidebarFooter,
   sidebarStatus,
   mainOverlay,
+  mainFooter,
   nodes,
   route,
   navigate,
@@ -428,7 +430,9 @@ export function AppShell({
             {view}
           </div>
         </div>
-        {mainOverlay != null ? <MainContentOverlay mainRef={mainRef}>{mainOverlay}</MainContentOverlay> : null}
+        {mainOverlay != null || mainFooter != null
+          ? <MainContentOverlay mainRef={mainRef} footer={mainFooter}>{mainOverlay}</MainContentOverlay>
+          : null}
       </section>
     </main>
   );

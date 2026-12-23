@@ -3,7 +3,7 @@ import { AppShell } from "./app-shell";
 import { getWebAppClientVersion } from "./api-client";
 import { Button, EmptyState, ErrorState, Panel } from "./components";
 import { useMobileBreakpoint, useMobileSidebarSwipe, useMobileViewportHeight } from "./mobile-hooks";
-import { routeMatches, routeToHash, supportsElementViewTransitions, useRoute } from "./routing";
+import { routeMatches, routeToHash, supportsViewTransitions, useRoute } from "./routing";
 import { flattenSidebarItems, useSidebarCollapsedState, useSidebarDesktopCollapsedState, useSidebarPins } from "./sidebar-state";
 import { useSidebarNavigation } from "./sidebar/navigation";
 import { SettingsView } from "./settings/settings-view";
@@ -72,6 +72,7 @@ function WebAppRootContent({
   sidebar,
   routes,
   mainOverlay,
+  mainFooter,
   header,
   onRouteChange,
   settings,
@@ -93,7 +94,7 @@ function WebAppRootContent({
   useMobileViewportHeight(isMobile);
   const routeTransitionScopeRef = useRef<HTMLDivElement>(null);
   const { route, navigate } = useRoute(homeRoute, routeTransitionScopeRef);
-  const nativeRouteTransitions = supportsElementViewTransitions() && !reducedMotion;
+  const nativeRouteTransitions = supportsViewTransitions() && !reducedMotion;
   const sidebarSearchEnabled = sidebar.search !== false;
   const [search, setSearch] = useState("");
   const sidebarSearchId = useId();
@@ -294,6 +295,7 @@ function WebAppRootContent({
               action={<Button onClick={() => void sidebarPins.retry()}>Retry</Button>} />
           : sidebarPins.loading ? <p role="status">Loading pins...</p> : undefined : undefined}
         mainOverlay={mainOverlay}
+        mainFooter={mainFooter}
         nodes={nodes}
         route={route}
         navigate={navigate}

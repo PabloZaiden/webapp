@@ -164,9 +164,9 @@ export function EmptyState({ title, description, action }: { title: string; desc
   );
 }
 
-export function LoadingState({ title = "Loading", description }: { title?: string; description?: string }) {
+export function LoadingState({ title = "Loading", description, routePending }: { title?: string; description?: string; routePending?: boolean }) {
   return (
-    <div className="wapp-loading-state" role="status">
+    <div className="wapp-loading-state" role="status" data-wapp-route-pending={routePending || undefined}>
       <span className="wapp-spinner" aria-hidden="true" />
       <strong>{title}</strong>
       {description ? <span>{description}</span> : null}

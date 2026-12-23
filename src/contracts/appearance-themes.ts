@@ -46,17 +46,19 @@ const graphite: ThemeStyle = {
   dark: palette({ canvas: "#111315", sidebar: "#0b0d0f", surface: "#1a1d21", text: "#f3f5f7", muted: "#a5adb8", border: "#353b43", accent: "#bfccd9", highlight: "#2c343e", radius: "4px", controls: "4px" }),
 };
 
-const roundedSidebar: ThemeStyleTokens = {
+const roundedGraphite: ThemeStyleTokens = {
   "--wapp-sidebar-radius": "12px",
   "--wapp-sidebar-outline-width": "1px",
+  "--wapp-panel-radius": "12px",
+  "--wapp-control-radius": "9px",
 };
 
 export const DEFAULT_APPEARANCE_THEME_ID = "rounded-graphite";
 
 export const WEBAPP_THEMES: readonly AppearanceTheme[] = [
   { id: DEFAULT_APPEARANCE_THEME_ID, name: "Rounded Graphite", style: {
-    light: { ...graphite.light, ...roundedSidebar },
-    dark: { ...graphite.dark, ...roundedSidebar, "--wapp-sidebar-accent": "#72d3ff" },
+    light: { ...graphite.light, ...roundedGraphite },
+    dark: { ...graphite.dark, ...roundedGraphite, "--wapp-primary": "#72d3ff", "--wapp-sidebar-accent": "#72d3ff" },
   } },
   { id: "original", name: "Original" },
   { id: "graphite", name: "Graphite", style: graphite },
