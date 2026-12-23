@@ -8,7 +8,7 @@ The framework intentionally provides a consistent base UI:
 - Desktop sidebar collapse is a persisted shell preference; mobile drawer openness is transient and is reset when the responsive mode changes.
 - The app title in the sidebar navigates home.
 - Settings and collapse controls are framework-owned.
-- Version is always visible at the bottom of the sidebar.
+- The sidebar shows the version by default. Use `sidebar.footer` for a compact or update-only footer.
 - Main content should prefer panels, toolbars, badges and simple forms over custom one-off layouts.
 - `WebAppRoot` owns the fixed main title bar and `.wapp-main-content`; app routes should not render or style those shell elements directly.
 

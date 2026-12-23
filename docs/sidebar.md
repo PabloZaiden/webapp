@@ -203,8 +203,13 @@ classes and child state).
 
 ### Fixed bottom content
 
+By default the sidebar shows the version and Reload. Set `sidebar.footer` to
+`false` to omit the row and divider, or to `{ onReload }` to show only Reload
+while an update is ready. Both compact modes keep the bottom navigation and
+respect system safe areas. The version remains available in Settings.
+
 Use optional `sidebar.bottomContent` for application-owned controls that must
-stay above the version/reload row, outside the scrollable search and tree.
+stay above the footer, outside the scrollable search and tree.
 The framework owns the slot's spacing and placement; the application owns its
 content and state:
 

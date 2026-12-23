@@ -288,6 +288,7 @@ function WebAppRootContent({
         homeRoute={homeRoute}
         topActions={sidebar.topActions ?? []}
         sidebarBottomContent={sidebar.bottomContent}
+        sidebarFooter={sidebar.footer}
         sidebarStatus={pinningEnabled ? sidebarPins.error
           ? <ErrorState title="Pins unavailable" description={sidebarPins.error.message}
               action={<Button onClick={() => void sidebarPins.retry()}>Retry</Button>} />

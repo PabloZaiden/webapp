@@ -83,6 +83,7 @@ export interface WebAppRootProps {
     search?: boolean;
     topActions?: SidebarAction[];
     bottomContent?: ReactNode;
+    footer?: false | { onReload: () => void };
     homeTitle?: string;
     footerAction?: SidebarAction;
     pinning?: false | {
