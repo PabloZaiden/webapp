@@ -16,6 +16,8 @@ export type SidebarTreeProps = {
   toggleCollapsed: (id: string, isCollapsed: boolean) => void;
   searchActive: boolean;
   showSection: (id: string | null) => void;
+  back?: ReactNode;
+  pinned?: boolean;
   level?: number;
   parentKind?: SidebarTreeParentKind;
 };
@@ -50,16 +52,17 @@ export function SidebarItemButton({ itemLayout, active, className, ...props }:
   return <button aria-current={active ? "page" : undefined} {...props} type="button" className={classes} />;
 }
 
-export function SidebarItemContent({ node, subtitle = node.subtitle, metadata }: {
+export function SidebarItemContent({ node, subtitle = node.subtitle, metadata, titleIcon }: {
   node: SidebarNode;
   subtitle?: ReactNode;
   metadata?: ReactNode;
+  titleIcon?: ReactNode;
 }) {
   const badgeLabel = node.badge ? formatStatusLabel(node.badge) : "";
   const isTextBadge = node.badgeAppearance === "text";
   return <>
     <span>
-      <strong>{node.title}</strong>
+      <strong>{titleIcon && <span className="wapp-sidebar-title-icon">{titleIcon}</span>}{node.title}</strong>
       {subtitle ? <small>{subtitle}</small> : null}
       {metadata ? <span className="wapp-sidebar-item-metadata">{metadata}</span> : null}
     </span>
@@ -78,7 +81,7 @@ type SidebarTreeLevelProps = SidebarTreeProps & {
   setOpenSwipeId: (id: string | null) => void;
 };
 
-function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, searchActive, showSection, level = 0, parentKind = "root", openSwipeId, setOpenSwipeId }: SidebarTreeLevelProps) {
+function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, searchActive, showSection, back, pinned, level = 0, parentKind = "root", openSwipeId, setOpenSwipeId }: SidebarTreeLevelProps) {
   const [contextMenu, setContextMenu] = useState<{ position: ContextMenuPosition; nodeId: string } | null>(null);
   const showsChildren = (node: SidebarNode) => (searchActive || !node.drillDown) && Boolean(node.children?.length);
   const hasToggleGutter = nodes.some((node) => node.type === "item" && showsChildren(node));
@@ -88,7 +91,8 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
   return (
     <>
       <AnimatedList className={`wapp-sidebar-tree-level wapp-sidebar-tree-level-${level}`}>
-        {nodes.map((node) => {
+        {nodes.map((node, index) => {
+        const backButton = index === 0 ? back : null;
         const hasChildren = showsChildren(node);
         const storedIsCollapsed = collapsed[node.id] ?? node.defaultCollapsed ?? false;
         const fixed = node.type === "section" && (searchActive || !!node.sectionStyle);
@@ -102,18 +106,21 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         if (node.type === "section") {
           return (
             <section className={`wapp-sidebar-section ${level === 0 ? "top" : "nested"}`} data-style={searchActive ? "label" : node.sectionStyle} key={node.id}>
-              <div className="wapp-sidebar-section-title" style={sidebarIndentStyle(level, parentKind)}>
+              {(searchActive || node.sectionStyle !== "hidden") && <div className="wapp-sidebar-section-title" style={sidebarIndentStyle(level, parentKind)}>
+                {backButton}
                 {hasChildren && !fixed ? (
                   <button type="button" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} onClick={toggleNodeCollapsed}>
-                    <svg className="wapp-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>{node.title}
+                    {node.sectionIcon}{node.title}
+                    {node.badge && <small>{node.badge}</small>}
+                    <svg className="wapp-svg wapp-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>
                   </button>
                 ) : (
                   <div className="wapp-sidebar-section-label">
-                    {!searchActive && node.sectionStyle === "heading" && node.sectionIcon}
+                    {node.sectionIcon}
                     {node.title}
                   </div>
                 )}
-                {node.badge ? <small>{node.badge}</small> : null}
+                {(fixed || !hasChildren) && node.badge ? <small>{node.badge}</small> : null}
                 {node.action && "sectionId" in node.action ? (
                   <button type="button" className="wapp-sidebar-action wapp-sidebar-shortcut" title={node.action.title} aria-label={node.action.title}
                     onClick={() => { if (node.action && "sectionId" in node.action) showSection(node.action.sectionId); }}>
@@ -134,10 +141,10 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
                     {node.action.label ?? "New"}
                   </button>
                 ) : null}
-              </div>
+              </div>}
               {hasChildren ? (
                 <Collapsible open={!isCollapsed} animateOnMount={false} className="wapp-sidebar-collapsible">
-                  <SidebarTreeLevel nodes={node.children ?? []} route={route} navigate={navigate} collapsed={collapsed} toggleCollapsed={toggleCollapsed} searchActive={searchActive} showSection={showSection} level={level + 1} parentKind="section" openSwipeId={openSwipeId} setOpenSwipeId={setOpenSwipeId} />
+                  <SidebarTreeLevel nodes={node.children ?? []} route={route} navigate={navigate} collapsed={collapsed} toggleCollapsed={toggleCollapsed} searchActive={searchActive} showSection={showSection} pinned={pinned} level={level + 1} parentKind="section" openSwipeId={openSwipeId} setOpenSwipeId={setOpenSwipeId} />
                 </Collapsible>
               ) : null}
               {!hasChildren && level === 0 ? <div className={node.emptyIcon ? "wapp-sidebar-complete" : "wapp-sidebar-empty"}>
@@ -168,6 +175,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         };
         const customContent = node.render?.({
           node,
+          pinned,
           active,
           childrenCollapsed: isCollapsed,
           hasChildren,
@@ -176,7 +184,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
           toggleCollapsed: toggleNodeCollapsed,
           actions,
         });
-        const itemContent = customContent ?? <SidebarItemContent node={node} />;
+        const itemContent = customContent ?? <SidebarItemContent node={node} titleIcon={pinned && !node.onActivate ? node.pinIcon : undefined} />;
         const itemButton = (
           <SidebarItemButton itemLayout={node.itemLayout} active={active} onClick={() => activate()} onContextMenu={handleContextMenu}>
             {itemContent}
@@ -184,6 +192,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         );
         return (
           <div className={`wapp-sidebar-item-wrap ${hasToggleGutter ? "has-toggle-gutter" : ""}`} key={node.id} style={sidebarIndentStyle(level, parentKind)}>
+            {backButton}
             {hasChildren ? <button type="button" className="wapp-tree-toggle" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} disabled={searchActive} onClick={toggleNodeCollapsed}>{isCollapsed ? "▶" : "▼"}</button> : null}
             {node.swipeActions?.length ? (
               <SwipeActions title={node.title} actions={node.swipeActions} open={openSwipeId === node.id} onOpenChange={(open) => setOpenSwipeId(open ? node.id : null)}>

@@ -74,6 +74,7 @@ export type ActionMenuItem = {
 
 export type SidebarItemRenderContext = {
   node: SidebarNode;
+  pinned?: boolean;
   active: boolean;
   childrenCollapsed: boolean;
   hasChildren: boolean;
@@ -101,8 +102,8 @@ export interface SidebarNode {
   action?: SidebarAction | SidebarSectionAction;
   /** Top-level sections outside the initial list. Shortcuts open through a section action. */
   destination?: "explore" | "shortcut";
-  /** Fixed page heading or group label. Ordinary sections remain collapsible. */
-  sectionStyle?: "heading" | "label";
+  /** Fixed heading, group label or title only shown during search. */
+  sectionStyle?: "heading" | "label" | "hidden";
   sectionIcon?: ReactNode;
   separated?: boolean;
   /** Route-backed item whose children replace the list when selected. */
@@ -119,6 +120,9 @@ export interface SidebarNode {
   /** Compact shortcut artwork. Pins without it remain in the full pinned list. */
   pinIcon?: ReactNode;
   pinGroup?: string;
+  pinGroupIcon?: ReactNode;
+  /** Show before other shortcuts without changing saved order. */
+  pinPriority?: boolean;
   /** Suppress the shortcut without changing the saved pin. */
   hidePin?: boolean;
   defaultCollapsed?: boolean;

@@ -301,6 +301,13 @@ function WebAppRootContent({
         sidebarHomeTitle={sidebar.homeTitle}
         sidebarFooterAction={sidebar.footerAction}
         pins={pins}
+        pinEditor={pinningEnabled && (sidebar.pinning || allPinnableItems.length) ? {
+          items: allPinnableItems,
+          ready: sidebarPins.ready,
+          ids: sidebarPins.pinIds,
+          pin: sidebarPins.pin,
+          unpin: sidebarPins.unpin,
+        } : undefined}
         pinTitle={sidebar.pinning ? sidebar.pinning.sectionTitle ?? "Pinned" : "Pinned"}
         focusSearch={focusSidebarSearch}
         search={search}
