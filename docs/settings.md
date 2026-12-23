@@ -43,7 +43,7 @@ temporarily highlight the chosen control.
 
 ## Persistence
 
-All UI preferences default to memory: theme, sidebar pins/collapse/tabs and
+All UI preferences default to memory: theme, sidebar pins/collapse and
 remembered Settings category. Core code never selects localStorage,
 sessionStorage or IndexedDB automatically.
 

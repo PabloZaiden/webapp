@@ -377,43 +377,17 @@ function NotesTodoApp({ authEnabled }: { authEnabled: boolean }) {
     { id: "delete-task", label: "Delete task", destructive: true, onAction: () => { setDeleteError(undefined); setDeletion({ kind: "todo", id: todo.id, title: todo.title }); } },
   ], [patchTodo]);
 
-  const sidebarNodes = useCallback(({ search, activeTab }: { search: string; activeTab?: string }): SidebarNodeSnapshot => {
+  const sidebarNodes = useCallback(({ search }: { search: string }): SidebarNodeSnapshot => {
     const query = search.trim().toLowerCase();
     const matches = (value: string | undefined) => !query || (value ?? "").toLowerCase().includes(query);
-    const sectionsByParent = new Map<string, Section[]>();
-    for (const section of sections) {
-      const key = section.parentId ?? "";
-      sectionsByParent.set(key, [...(sectionsByParent.get(key) ?? []), section]);
-    }
-    const openCount = (sectionId: string) => todos.filter((todo) => todo.sectionId === sectionId && !todo.completed).length;
-    const buildSectionNode = (section: Section): SidebarNode | undefined => {
-      const children = (sectionsByParent.get(section.id) ?? []).map(buildSectionNode).filter(Boolean) as SidebarNode[];
-      const shouldShow = matches(section.title) || children.length > 0;
-      if (!shouldShow) return undefined;
-      const count = openCount(section.id);
-      return {
-        type: "item",
-        id: `section:${section.id}`,
-        title: section.title,
-        subtitle: `${notes.filter((note) => note.sectionId === section.id).length} notes`,
-        route: { view: "section", sectionId: section.id },
-        pinnable: true,
-        pinId: `section:${section.id}`,
-        badge: count ? String(count) : undefined,
-        badgeVariant: count ? "warning" : "disabled",
-        actions: sectionActions(section),
-        children,
-      };
-    };
-
     const openTodos = todos.filter((todo) => !todo.completed && (matches(todo.title) || matches(sectionTitle(sections, todo.sectionId))));
     const completedTodos = todos.filter((todo) => todo.completed && (matches(todo.title) || matches(sectionTitle(sections, todo.sectionId))));
     const noteItems = notes
       .filter((note) => matches(note.title) || matches(note.body) || matches(sectionTitle(sections, note.sectionId)))
-      .slice(0, query ? notes.length : 8)
       .map((note) => ({
         type: "item" as const,
         id: `note:${note.id}`,
+        sectionId: note.sectionId,
         title: note.title,
         subtitle: sectionTitle(sections, note.sectionId),
         route: { view: "note", noteId: note.id },
@@ -421,9 +395,10 @@ function NotesTodoApp({ authEnabled }: { authEnabled: boolean }) {
         pinId: `note:${note.id}`,
         actions: noteActions(note),
       }));
-    const todoItems = openTodos.slice(0, query ? openTodos.length : 8).map((todo) => ({
+    const todoItems = openTodos.map((todo) => ({
       type: "item" as const,
       id: `todo:${todo.id}`,
+      sectionId: todo.sectionId,
       title: todo.title,
       subtitle: sectionTitle(sections, todo.sectionId),
       route: { view: "todo", todoId: todo.id },
@@ -432,8 +407,9 @@ function NotesTodoApp({ authEnabled }: { authEnabled: boolean }) {
       badge: todo.priority === "high" ? "high" : undefined,
       badgeVariant: "error" as const,
       actions: todoActions(todo),
+      swipeActions: todoActions(todo).filter((action) => action.id === "toggle-task"),
     }));
-    const completedTodoItems = completedTodos.slice(0, query ? completedTodos.length : 5).map((todo) => ({
+    const completedTodoItems = completedTodos.map((todo) => ({
       type: "item" as const,
       id: `todo:${todo.id}`,
       title: todo.title,
@@ -441,39 +417,71 @@ function NotesTodoApp({ authEnabled }: { authEnabled: boolean }) {
       route: { view: "todo", todoId: todo.id },
       pinnable: true,
       pinId: `todo:${todo.id}`,
+      hidePin: true,
       badge: "done",
       badgeVariant: "success" as const,
       actions: todoActions(todo),
     }));
 
+    function groupByList(items: (SidebarNode & { sectionId: string })[]) {
+      const groups = new Map<string, SidebarNode[]>();
+      for (const item of items) {
+        const group = groups.get(item.sectionId);
+        if (group) group.push(item);
+        else groups.set(item.sectionId, [item]);
+      }
+      return groups;
+    }
+    const tasksByList = groupByList(todoItems);
+    const notesByList = groupByList(noteItems);
+    const listNodes = sections.filter((section) => matches(section.title)).map((section): SidebarNode => {
+      const listTodos = tasksByList.get(section.id) ?? [];
+      const listNotes = notesByList.get(section.id) ?? [];
+      return {
+        type: "item", id: `section:${section.id}`, title: section.title,
+        subtitle: section.parentId ? sectionTitle(sections, section.parentId) : `${listNotes.length} notes`,
+        route: { view: "section", sectionId: section.id },
+        pinnable: true, pinIcon: section.title.slice(0, 1).toUpperCase(), drillDown: true,
+        badge: `${listTodos.length} open`, badgeAppearance: "text", actions: sectionActions(section),
+        children: [
+          { type: "section", id: `tasks:${section.id}`, title: "Tasks", children: listTodos, emptyLabel: "All caught up",
+            action: { id: "new-task", title: "New task", route: { view: "new-todo", sectionId: section.id } } },
+          { type: "section", id: `notes:${section.id}`, title: "Notes", children: listNotes,
+            action: { id: "new-note", title: "New note", route: { view: "new-note", sectionId: section.id } } },
+        ],
+      };
+    });
     const nodes: SidebarNode[] = [
+      { type: "section", id: "open", title: "Open tasks", badge: String(todoItems.length), children: todoItems, emptyLabel: "All caught up" },
       {
         type: "section",
         id: "lists",
         title: "Lists",
-        children: (sectionsByParent.get("") ?? []).map(buildSectionNode).filter(Boolean) as SidebarNode[],
+        destination: "explore",
+        children: listNodes,
       },
       {
         type: "section",
         id: "notes",
         title: "Notes",
+        destination: "explore",
         children: noteItems,
       },
       {
         type: "section",
         id: "tasks",
-        title: "Tasks",
-        children: [
+        title: "Smart views",
+        destination: "explore",
+        children: ([
           { type: "item", id: "tasks:open", title: "Open", subtitle: "Smart view", route: { view: "tasks", filter: "open" }, pinnable: true, badge: String(openTodos.length || ""), badgeVariant: "warning" },
           { type: "item", id: "tasks:high", title: "High priority", subtitle: "Smart view", route: { view: "tasks", filter: "high" }, pinnable: true, badge: String(openTodos.filter((todo) => todo.priority === "high").length || ""), badgeVariant: "error" },
           { type: "item", id: "tasks:completed", title: "Completed", subtitle: "Smart view", route: { view: "tasks", filter: "completed" }, pinnable: true, badge: String(completedTodos.length || ""), badgeVariant: "success" },
-          ...todoItems,
-          ...completedTodoItems,
-        ],
+        ] satisfies SidebarNode[]).filter((item) => matches(item.title)),
       },
+      { type: "section", id: "completed", title: "Completed", destination: "explore", children: completedTodoItems },
     ];
     return {
-      nodes: activeTab ? nodes.filter((node) => node.id === activeTab) : nodes,
+      nodes: query ? nodes.filter((node) => node.children?.length) : nodes,
       ready: sidebarSnapshotReady,
     };
   }, [noteActions, notes, sectionActions, sections, sidebarSnapshotReady, todoActions, todos]);
@@ -520,11 +528,8 @@ function NotesTodoApp({ authEnabled }: { authEnabled: boolean }) {
           { id: "new-task", title: "New task", icon: "+", route: { view: "new-todo", sectionId: sections[0]?.id } },
           { id: "new-note", title: "New note", icon: "chat", route: { view: "new-note", sectionId: sections[0]?.id } },
         ],
-        tabs: [
-          { id: "lists", title: "Lists" },
-          { id: "notes", title: "Notes", label: "Notes" },
-          { id: "tasks", title: "Tasks", icon: null },
-        ],
+        homeTitle: "Open tasks",
+        footerAction: { id: "new-list", title: "New list", icon: "+", route: { view: "new-section" } },
         getNodes: sidebarNodes,
       }}
       routes={{

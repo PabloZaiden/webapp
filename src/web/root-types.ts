@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ActionMenuItem, SidebarAction, SidebarBuildContext, SidebarNode, SidebarNodeSnapshot, SidebarPinProvider, SidebarTab, WebAppRoute } from "./sidebar/types";
+import type { ActionMenuItem, SidebarAction, SidebarBuildContext, SidebarNode, SidebarNodeSnapshot, SidebarPinProvider, WebAppRoute } from "./sidebar/types";
 import type { ButtonVariant } from "./components";
 import type { SettingsSearchEntry } from "./settings/settings-search";
 
@@ -71,7 +71,7 @@ export interface WebAppRootController {
     open: () => void;
     close: () => void;
     focusSearch: () => void;
-    selectTab: (id: string) => void;
+    showSection: (id: string | null) => boolean;
   };
 }
 
@@ -83,7 +83,8 @@ export interface WebAppRootProps {
     search?: boolean;
     topActions?: SidebarAction[];
     bottomContent?: ReactNode;
-    tabs?: SidebarTab[];
+    homeTitle?: string;
+    footerAction?: SidebarAction;
     pinning?: false | {
       sectionTitle?: string;
       storageKey?: string;

@@ -136,6 +136,7 @@ function KitchenSinkApp() {
       type: "section",
       id: "projects",
       title: "Projects",
+      badge: String(projects.length),
       children: projects.map((project) => ({
         type: "item",
         id: project.id,
@@ -143,19 +144,20 @@ function KitchenSinkApp() {
         subtitle: new Date(project.updatedAt).toLocaleString(),
         route: { view: "project", projectId: project.id },
         pinnable: true,
+        pinIcon: project.name.slice(0, 1).toUpperCase(),
+        badgeAppearance: "text",
+        itemLayout: "subtitle-above-title",
         badge: project.status,
         badgeVariant: project.status === "failed" ? "error" : project.status === "running" ? "info" : "default",
         actions: getProjectActions(project),
-        children: [
-          { type: "item", id: `${project.id}:runs`, title: "Runs", badge: project.status === "running" ? "1" : "0" },
-          { type: "item", id: `${project.id}:settings`, title: "Settings" },
-        ],
+        swipeActions: getProjectActions(project).filter((action) => !action.disabled && !action.destructive),
       })),
     },
     {
       type: "section",
       id: "diagnostics",
       title: "Diagnostics",
+      destination: "explore",
       children: [
         { type: "item", id: "activity", title: "Activity", subtitle: "Realtime checks", route: { view: "activity" } },
         { type: "item", id: "public-ping", title: "Public ping", subtitle: "/api/public/ping", route: { view: "activity" } },
@@ -176,19 +178,16 @@ function KitchenSinkApp() {
         topActions: [
           { id: "activity", title: "Activity", icon: "↯", route: { view: "activity" } },
         ],
-        tabs: [
-          { id: "projects", title: "Projects" },
-          { id: "diagnostics", title: "Diagnostics", label: "Diagnostics" },
-        ],
-        getNodes: ({ search, activeTab }) => {
-          const selectedNodes = sidebarNodes.filter((section) => section.id === (activeTab === "diagnostics" ? "diagnostics" : "projects"));
-          if (!search.trim()) return { nodes: selectedNodes, ready: sidebarSnapshotReady };
+        homeTitle: "Projects",
+        footerAction: { id: "new-project", title: "New project", icon: "+", route: { view: "new-project" } },
+        getNodes: ({ search }) => {
+          if (!search) return { nodes: sidebarNodes, ready: sidebarSnapshotReady };
           const q = search.toLowerCase();
           return {
-            nodes: selectedNodes.map((section) => ({
+            nodes: sidebarNodes.map((section) => ({
               ...section,
-              children: section.children?.filter((child) => child.title.toLowerCase().includes(q)),
-            })),
+              children: section.children?.filter((child) => `${child.title} ${child.subtitle} ${child.badge ?? ""}`.toLowerCase().includes(q)),
+            })).filter((section) => section.children?.length),
             ready: sidebarSnapshotReady,
           };
         },

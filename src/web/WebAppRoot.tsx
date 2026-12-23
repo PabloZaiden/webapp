@@ -4,10 +4,11 @@ import { getWebAppClientVersion } from "./api-client";
 import { Button, EmptyState, ErrorState, Panel } from "./components";
 import { useMobileBreakpoint, useMobileSidebarSwipe, useMobileViewportHeight } from "./mobile-hooks";
 import { routeToHash, supportsElementViewTransitions, useRoute } from "./routing";
-import { flattenSidebarItems, useSidebarCollapsedState, useSidebarDesktopCollapsedState, useSidebarPins, useSidebarTab } from "./sidebar-state";
+import { flattenSidebarItems, useSidebarCollapsedState, useSidebarDesktopCollapsedState, useSidebarPins } from "./sidebar-state";
+import { useSidebarNavigation } from "./sidebar/navigation";
 import { SettingsView } from "./settings/settings-view";
 import type { HeaderContext, WebAppRootController, WebAppRootProps } from "./root-types";
-import type { ActionMenuItem, SidebarNode, SidebarNodeSnapshot, SidebarTab, WebAppRoute } from "./sidebar/types";
+import type { ActionMenuItem, SidebarNode, SidebarNodeSnapshot, WebAppRoute } from "./sidebar/types";
 import { HeaderActionsProvider } from "./header-actions";
 import { ThemeProvider } from "./theme";
 import { AppearanceProvider } from "./appearance";
@@ -15,8 +16,6 @@ import { UnsavedChangesProvider } from "./unsaved-changes";
 import { setLogLevel } from "./logger";
 import { useReducedMotion } from "./motion";
 import { refreshWebAppRuntime, useWebAppRuntime, type WebAppRuntimeSnapshot } from "./runtime";
-
-const EMPTY_SIDEBAR_TABS: SidebarTab[] = [];
 
 export { replaceHashRoute, replaceWebAppRoute, routeToHash } from "./routing";
 export type {
@@ -41,9 +40,9 @@ function sidebarNodeKey(node: SidebarNode): string {
   return node.pinId ?? node.id;
 }
 
-function uniqueSidebarItems(nodeTrees: SidebarNode[][]): SidebarNode[] {
+function uniqueSidebarItems(nodes: SidebarNode[]): SidebarNode[] {
   const itemsById = new Map<string, SidebarNode>();
-  for (const node of nodeTrees.flatMap((tree) => flattenSidebarItems(tree))) {
+  for (const node of flattenSidebarItems(nodes)) {
     const key = sidebarNodeKey(node);
     if (!itemsById.has(key)) {
       itemsById.set(key, node);
@@ -115,8 +114,6 @@ function WebAppRootContent({
   } = useSidebarDesktopCollapsedState(appName);
   const sidebarOpen = isMobile && mobileSidebarOpen;
   const sidebarTreeState = useSidebarCollapsedState(appName);
-  const sidebarTabs = sidebar.tabs ?? EMPTY_SIDEBAR_TABS;
-  const { activeTab, selectTab } = useSidebarTab(appName, sidebarTabs);
   const setSidebarOpen = useCallback((open: boolean) => {
     if (isMobile) {
       setMobileSidebarOpen(open);
@@ -149,28 +146,14 @@ function WebAppRootContent({
   const sidebarSearchActive = normalizedSidebarSearch.length > 0;
   const pinningEnabled = sidebar.pinning !== false;
   const baseSnapshot = useMemo(
-    () => normalizeSidebarNodeSnapshot(sidebar.getNodes({ search: "", activeTab })),
-    [activeTab, sidebar],
+    () => normalizeSidebarNodeSnapshot(sidebar.getNodes({ search: "" })),
+    [sidebar],
   );
   const filteredSnapshot = useMemo(
-    () => normalizeSidebarNodeSnapshot(sidebar.getNodes({ search: normalizedSidebarSearch, activeTab })),
-    [activeTab, normalizedSidebarSearch, sidebar],
+    () => normalizedSidebarSearch ? normalizeSidebarNodeSnapshot(sidebar.getNodes({ search: normalizedSidebarSearch })) : baseSnapshot,
+    [baseSnapshot, normalizedSidebarSearch, sidebar],
   );
-  const baseNodes = baseSnapshot.nodes;
-  const filteredNodes = filteredSnapshot.nodes;
-  const baseSnapshots = useMemo(() => {
-    if (!pinningEnabled || sidebarTabs.length === 0) {
-      return [baseSnapshot];
-    }
-    return sidebarTabs.map((tab) => tab.id === activeTab
-      ? baseSnapshot
-      : normalizeSidebarNodeSnapshot(sidebar.getNodes({ search: "", activeTab: tab.id })));
-  }, [activeTab, baseSnapshot, pinningEnabled, sidebar, sidebarTabs]);
-  const baseItems = useMemo(() => uniqueSidebarItems([baseNodes]), [baseNodes]);
-  const allBaseItems = useMemo(
-    () => uniqueSidebarItems(baseSnapshots.map((snapshot) => snapshot.nodes)),
-    [baseSnapshots],
-  );
+  const allBaseItems = useMemo(() => uniqueSidebarItems(baseSnapshot.nodes), [baseSnapshot]);
   const allPinnableItems = useMemo(
     () => allBaseItems.filter((node) => node.pinnable && node.route),
     [allBaseItems],
@@ -178,40 +161,17 @@ function WebAppRootContent({
   const frameworkReady = runtime.ready && !loading && !error;
   const pinningSnapshotReady = pinningEnabled
     && frameworkReady
-    && baseSnapshots.every((snapshot) => snapshot.ready);
+    && baseSnapshot.ready;
   const sidebarPins = useSidebarPins(
     appName,
     sidebar.pinning ? sidebar.pinning.storageKey : undefined,
     { enabled: pinningEnabled && frameworkReady, ready: pinningSnapshotReady, nodes: allPinnableItems, provider: sidebar.pinning ? sidebar.pinning.provider : undefined },
   );
-  const activeRouteIsInBaseNodes = useMemo(
-    () => baseItems.some((node) => routeMatches(node.route, route)),
-    [baseItems, route],
-  );
-  const hasPinOutsideActiveTab = useMemo(() => {
-    const baseItemIds = new Set(baseItems.map(sidebarNodeKey));
-    return sidebarPins.pins.some((pin) => !baseItemIds.has(pin.id));
-  }, [baseItems, sidebarPins.pins]);
-  const actionLookupTrees = useMemo(() => {
-    if (sidebarTabs.length === 0 || (activeRouteIsInBaseNodes && !hasPinOutsideActiveTab)) {
-      return [baseNodes];
-    }
-    if (pinningEnabled) {
-      return baseSnapshots.map((snapshot) => snapshot.nodes);
-    }
-    // Header actions and pinned items must resolve nodes outside the selected tab.
-    return [
-      baseNodes,
-      ...sidebarTabs
-        .filter((tab) => tab.id !== activeTab)
-        .map((tab) => normalizeSidebarNodeSnapshot(sidebar.getNodes({ search: "", activeTab: tab.id })).nodes),
-    ];
-  }, [activeRouteIsInBaseNodes, activeTab, baseNodes, baseSnapshots, hasPinOutsideActiveTab, pinningEnabled, sidebar, sidebarTabs]);
-  const actionLookupItems = useMemo(() => uniqueSidebarItems(actionLookupTrees), [actionLookupTrees]);
   const pinningActionFor = useCallback((node: SidebarNode, snapshotReady = pinningSnapshotReady): ActionMenuItem | undefined => {
     if (!snapshotReady || !sidebarPins.ready || !pinningEnabled || !node.pinnable || !node.route) return undefined;
     const id = node.pinId ?? node.id;
     const pinned = sidebarPins.pinIds.has(id);
+    if (node.hidePin && !pinned) return undefined;
     return pinned
       ? { id: "unpin", label: "Unpin from sidebar", systemImage: "pin.slash", group: "manage", groupLabel: "Manage", onAction: () => sidebarPins.unpin(id) }
       : { id: "pin", label: "Pin to sidebar", systemImage: "pin", group: "manage", groupLabel: "Manage", onAction: () => sidebarPins.pin(node) };
@@ -236,47 +196,21 @@ function WebAppRootContent({
       ...(children ? { children } : {}),
     }, snapshotReady);
   }), [addPinningAction]);
-  const actionItemsWithPinning = useMemo(
-    () => actionLookupItems.map((node) => addPinningAction(node, pinningSnapshotReady)),
-    [actionLookupItems, addPinningAction, pinningSnapshotReady],
-  );
-  const nodes = useMemo(() => {
-    const augmented = augmentPinningActions(filteredNodes, pinningSnapshotReady && filteredSnapshot.ready);
-    if (!pinningEnabled || sidebarSearchActive || sidebarPins.pins.length === 0) return augmented;
-    const augmentedByPinId = new Map(actionItemsWithPinning.map((node) => [sidebarNodeKey(node), node]));
-    const pinnedChildren = sidebarPins.pins.map((pin) => {
-      const actionNode = augmentedByPinId.get(pin.id);
-      return {
-        ...(actionNode ?? {
-          type: "item" as const,
-          title: pin.title,
-          subtitle: pin.subtitle,
-          badge: pin.badge,
-          badgeVariant: pin.badgeVariant,
-          badgeAppearance: pin.badgeAppearance,
-          itemLayout: pin.itemLayout,
-          route: pin.route,
-          pinnable: true,
-        }),
-        ...(actionNode ? {
-          title: pin.title,
-          subtitle: pin.subtitle,
-          badge: pin.badge,
-          badgeVariant: pin.badgeVariant,
-          badgeAppearance: pin.badgeAppearance,
-          itemLayout: pin.itemLayout,
-          route: pin.route,
-        } : {}),
-        id: `pinned:${pin.id}`,
-        pinId: pin.id,
-        children: undefined,
-      } satisfies SidebarNode;
+  const pins = useMemo(() => {
+    if (!pinningEnabled || !sidebarPins.pins.length) return [];
+    const sources = new Map(allPinnableItems.map((node) => [sidebarNodeKey(node), node]));
+    return sidebarPins.pins.flatMap(({ id }) => {
+      const source = sources.get(id);
+      return source && !source.hidePin
+        ? [{ ...addPinningAction(source, pinningSnapshotReady), id: `pinned:${id}`, pinId: id, children: undefined }]
+        : [];
     });
-    return [
-      { type: "section" as const, id: "framework:pinned", title: sidebar.pinning ? sidebar.pinning.sectionTitle ?? "Pinned" : "Pinned", children: pinnedChildren },
-      ...augmented,
-    ];
-  }, [actionItemsWithPinning, augmentPinningActions, filteredNodes, filteredSnapshot.ready, pinningEnabled, pinningSnapshotReady, sidebar.pinning, sidebarPins.pins, sidebarSearchActive]);
+  }, [addPinningAction, allPinnableItems, pinningEnabled, pinningSnapshotReady, sidebarPins.pins]);
+  const navigation = useSidebarNavigation({
+    snapshot: baseSnapshot, items: allBaseItems, route, navigate, setSearch,
+    results: sidebarSearchActive ? filteredSnapshot.nodes : undefined,
+  });
+  const nodes = augmentPinningActions(navigation.nodes, pinningSnapshotReady && filteredSnapshot.ready);
 
   useEffect(() => {
     onRouteChange?.(route);
@@ -313,9 +247,9 @@ function WebAppRootContent({
       open: openSidebar,
       close: () => setSidebarOpen(false),
       focusSearch: focusSidebarSearch,
-      selectTab,
+      showSection: navigation.showSection,
     },
-  }), [focusSidebarSearch, openSidebar, selectTab]);
+  }), [focusSidebarSearch, openSidebar, navigation.showSection, setSidebarOpen]);
 
   if (error) {
     return <main className="wapp-auth-screen"><Panel title="Unable to load app" description={error.message} actions={<>
@@ -339,8 +273,8 @@ function WebAppRootContent({
 
   const defaultTitle = route.view === "settings" ? "Settings" : route.view === homeRoute.view ? appName : route.view.replace(/-/g, " ");
   const headerContext: HeaderContext = { route, defaultTitle };
-  const activeSidebarNode = actionItemsWithPinning.find((node) => routeMatches(node.route, route));
-  const activeSidebarActions = activeSidebarNode?.actions ?? [];
+  const activeSidebarNode = allBaseItems.find((node) => routeMatches(node.route, route));
+  const activeSidebarActions = activeSidebarNode ? addPinningAction(activeSidebarNode, pinningSnapshotReady).actions ?? [] : [];
   const configuredHeaderActions = header?.getHeaderActions?.(headerContext) ?? {};
   const headerActions = {
     primary: configuredHeaderActions.primary,
@@ -370,9 +304,12 @@ function WebAppRootContent({
         route={route}
         navigate={navigate}
         sidebarSearchEnabled={sidebarSearchEnabled}
-        sidebarTabs={sidebarTabs}
-        activeSidebarTab={activeTab}
-        onSidebarTabChange={selectTab}
+        sidebarNavigation={navigation}
+        sidebarHomeTitle={sidebar.homeTitle}
+        sidebarFooterAction={sidebar.footerAction}
+        pins={pins}
+        pinTitle={sidebar.pinning ? sidebar.pinning.sectionTitle ?? "Pinned" : "Pinned"}
+        focusSearch={focusSidebarSearch}
         search={search}
         onSearchChange={setSearch}
         sidebarSearchId={sidebarSearchId}
