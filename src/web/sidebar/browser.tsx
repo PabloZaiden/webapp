@@ -174,7 +174,12 @@ export function SidebarBrowser({
           })}
         </div>}
         <FocusPreservingButton ref={pinTrigger} className={`wapp-pin-trigger${pins.length ? " filled" : ""}`} title={pinLabel} aria-label={pinLabel}
-          aria-expanded={panel === "pins"} onClick={() => setPanel(panel === "pins" ? null : "pins")}>
+          aria-expanded={panel === "pins"} onClick={(event) => {
+            if (panel === "pins" && popover.current?.contains(document.activeElement)) {
+              event.currentTarget.focus({ preventScroll: true });
+            }
+            setPanel(panel === "pins" ? null : "pins");
+          }}>
           <PinIcon filled={!!pins.length} />
           {overflow > 0 && <span>+{overflow}</span>}
         </FocusPreservingButton>
