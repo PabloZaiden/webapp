@@ -1,6 +1,6 @@
 # Sidebar and routing
 
-`WebAppRoot` owns the app shell: fixed sidebar title row, top action buttons, search, scrollable tree, version footer, optional tab bar, main title bar and mobile drawer behavior.
+`WebAppRoot` owns the app shell: fixed sidebar header, search, pin shelf, scrollable lists, footer actions, main title bar and mobile drawer behavior.
 
 The sidebar home button always displays an icon. Supply an application icon:
 
@@ -35,11 +35,9 @@ entrypoints and configure the server-side `web.icons` option described in
       { id: "activity", title: "Activity", route: { view: "home" } },
       { id: "inbox", title: "Inbox", route: { view: "inbox" } },
     ],
-    tabs: [
-      { id: "work", title: "Work", icon: <WorkIcon /> },
-      { id: "notes", title: "Notes", icon: null },
-    ],
-    getNodes: ({ search, activeTab }) => buildSidebarNodes({ search, activeTab }),
+    homeTitle: "Work",
+    footerAction: { id: "new", title: "New project", icon: "+", route: { view: "new-project" } },
+    getNodes: ({ search }) => buildSidebarNodes({ search }),
   }}
   routes={{
     home: <Home />,
@@ -89,28 +87,34 @@ infer asynchronous completion from `onAction`. A successful top action retains
 the existing mobile-drawer dismissal behavior; keep ongoing app state outside
 the drawer when it should survive navigation.
 
-Optional sidebar tabs stay fixed below the version footer while tree/search
-scroll independently. Activating any tab, including the selected tab, immediately
-scrolls the sidebar tree/search area to the top on desktop and in the mobile
-drawer. Pointer, touch, and keyboard activation leave search, tree expansion,
-pins, the current route, and main-content scroll unchanged.
-The first tab is selected by default. Selection uses the
-explicit [preference adapter](settings.md#persistence), memory-only by default.
-Stored IDs are validated; unavailable/stale values fall back to the first tab.
-`getNodes` receives `activeTab` and normalized search. Header/pin actions resolve
-from the visible tab first, then other tabs when a route/pin is absent there.
-
-Tabs can be icon-only, text-only, or show an icon with a label:
+Return the entire authorized tree for an empty search, including items not
+currently visible. The shell uses it for pins and header actions. Put everyday
+work at the root. Top-level sections marked `destination: "explore"` appear
+in Explore; `"shortcut"` sections open through an action instead. Use unique
+stable IDs for destinations and detail items. A `drillDown` item opens its
+route **and** replaces the list with the item and its children. Back restores
+the home list's position and previous item if it is still available.
 
 ```tsx
-tabs: [
-  { id: "work", title: "Work", icon: <WorkIcon /> },
-  { id: "notes", title: "Notes", icon: null },
-  { id: "admin", title: "Administration", label: "Admin", icon: <AdminIcon /> },
+const nodes: SidebarNode[] = [
+  { type: "section", id: "work", title: "Work", children: openTasks,
+    action: { title: "History", sectionId: "history", icon: <HistoryIcon /> } },
+  { type: "section", id: "history", title: "History", destination: "shortcut", children: history },
+  { type: "section", id: "projects", title: "Projects", destination: "explore",
+    children: projects.map(project => ({
+      type: "item", id: project.id, title: project.name, pinnable: true,
+      pinIcon: project.icon, drillDown: true, children: project.tasks,
+      route: { view: "project", projectId: project.id },
+    })) },
 ]
 ```
 
-The `title` is used for accessibility and the tooltip. If `icon` is omitted, the framework uses the first character of `title` in uppercase as the icon; add `label` to show text below it. If `icon` is explicitly `null`, the tab is text-only. A provided icon without `label` is icon-only. Tabs use equal widths, keep a minimum touch target, and scroll horizontally when more than five are configured. Apps can provide a dynamic `tabs` array; if the persisted tab no longer exists, the first available tab is selected.
+Use `homeTitle` for the Back label and `footerAction` for a frequent creation
+action. A section can display a count in `badge` and its own `emptyLabel`.
+Pinned items with `pinIcon` appear as compact shortcuts (up to seven); the
+full list retains rich rows, gated activation and swipe actions. `hidePin`
+suppresses a saved shortcut without removing it from storage. Keep the source
+node pinnable in the base snapshot.
 
 Sidebar nodes support:
 
@@ -197,21 +201,23 @@ sidebar={{
 }}
 ```
 
-The slot is independent of the selected tab and search. It remains in the same
+The slot is independent of the current list and search. It remains in the same
 place in the mobile drawer; buttons inside it do not automatically dismiss the
 drawer. Collapsing or closing the sidebar hides the controls but does not unmount
 their shell-owned state. Put long-lived connection ownership outside the content
 component. When content is absent, the existing layout is unchanged. Version,
-reload and optional tabs remain framework-owned below the slot; do not recreate
+reload and navigation actions remain framework-owned below the slot; do not recreate
 them or position content through framework DOM queries, portals or overrides.
 
-Search is intentionally app-defined: `getNodes({ search, activeTab })` receives trimmed search text (an empty string for a blank or whitespace-only query) and the selected tab id, and returns the tree that should be rendered. Set `sidebar.search: false` when an app has a small fixed navigation tree and should not show the sidebar search box.
+Search is app-defined: `getNodes({ search })` receives trimmed text. Return
+matching rows across all destinations for a nonempty query. Ctrl/Cmd+K outside
+editable fields focuses search. Set `sidebar.search: false` to omit search.
 
 `getNodes` can return either the node array or an explicit snapshot:
 
 ```tsx
-getNodes: ({ search, activeTab }) => ({
-  nodes: buildSidebarNodes({ search, activeTab, records }),
+getNodes: ({ search }) => ({
+  nodes: buildSidebarNodes({ search, records }),
   ready: !loading && !refreshing && !error,
 })
 ```
@@ -220,7 +226,7 @@ An array is treated as a ready snapshot for backwards compatibility. For
 async data, set `ready` to `false` while loading, refreshing, or handling an
 error, and set it to `true` only when the returned tree is authoritative.
 Native pinning does not expose Pin/Unpin actions or reconcile storage until the
-base snapshots for every configured tab are ready.
+complete unfiltered snapshot is ready.
 
 ### Hash routes and route values
 
@@ -283,8 +289,7 @@ distinguish it from the framework sidebar's own collapsed state.
 
 Custom renderers are application-owned and are not serialized into persisted
 pins. When the source node is available, pinned entries reuse its current
-renderer; if it is no longer available, the framework falls back to the
-serializable standard presentation.
+renderer; shortcuts without a current source are not displayed.
 
 When a row needs a rich subtitle or secondary metadata, return
 `SidebarItemContent` from its `render` callback. It preserves the standard
@@ -312,19 +317,13 @@ function AppShell() {
     webAppRef.current?.sidebar.focusSearch();
   };
 
-  const selectTabForRoute = (route: { view: string }) => {
-    const tab = route.view === "workspace" ? "workspaces" : "active";
-    webAppRef.current?.sidebar.selectTab(tab);
-  };
-
   return (
     <WebAppRoot
       ref={webAppRef}
       appName="My App"
       homeRoute={{ view: "home" }}
-      sidebar={{ tabs, getNodes }}
+      sidebar={{ getNodes }}
       routes={routes}
-      onRouteChange={selectTabForRoute}
     />
   );
 }
@@ -337,14 +336,10 @@ preference or resetting the active route. Use it when an app-owned sidebar
 control moves its controls into the main content area. `sidebar.focusSearch()`
 does the same as needed and focuses the search input after the visibility state
 is committed. It is a no-op when `sidebar.search` is `false`.
-`sidebar.selectTab(id)` accepts only ids from the configured `sidebar.tabs`;
-invalid ids are ignored. Route-to-tab matching remains application-owned, while
-webapp keeps the selected tab reactive and persists it when browser storage is
-available. A storage restriction or write failure leaves the selected tab
-active for the current session and does not make the shell unusable.
+`sidebar.showSection(id)` selects an available destination, or the home list
+for `null`. It returns `false` for an unavailable destination or blocked return.
 
-Do not query `#wapp-sidebar`, select buttons by accessibility labels, write
-`webapp.<app>.sidebar.tab`, or change the `WebAppRoot` key to synchronize a
+Do not query `#wapp-sidebar`, select buttons by accessibility labels, or change the `WebAppRoot` key to synchronize a
 route. The controller preserves the mounted route view and keeps those
 implementation details inside webapp.
 
@@ -359,7 +354,7 @@ Tapping Search or calling `sidebar.focusSearch()` still focuses the input.
 The drawer owns focus while it is active and makes the main content inert.
 Closing it restores focus to the trigger when that control is still
 available. A closed mobile or desktop-collapsed sidebar is inert and
-`aria-hidden`, so its search field, links, tabs, and actions are not reachable
+`aria-hidden`, so its search field, links, pins, and actions are not reachable
 by keyboard or exposed as active navigation.
 
 Use `actions` when an entity needs commands in the sidebar. `WebAppRoot` finds the active route-backed sidebar node and automatically renders its `ActionMenuItem[]` in the title-bar overflow menu; by default, the same items appear in the sidebar right-click menu. Right-click activates the item just like a normal click before opening its menu. The menu uses the item's current actions after activation, including updated labels, availability, and callbacks; route-backed items wait until their route is selected. The native browser menu remains available when activation is blocked, or when the item has no contextual actions and no activation/navigation update that could supply them. Blocked navigation leaves the mobile drawer open; selecting the exact current route dismisses it without requesting navigation again. Set `contextActions` when the sidebar menu and custom-renderer actions should differ from the title-bar actions. The title bar continues to use the full `actions` list. Use `onActivate` to synchronously gate the framework-owned row button before navigation; returning `false` prevents activation for both pointer and keyboard input, including right-click, while retaining the node's route metadata. Use `header.getActions` only for extra route-level actions that are not represented by the active sidebar node.
@@ -420,16 +415,12 @@ and the controller's `sidebar.close()` when moving controls from the mobile
 drawer to `mainOverlay`. Do not query or portal into framework-owned shell DOM
 to implement this placement in application code.
 
-For a bottom strip aligned with the sidebar tabs, use the public
-`--wapp-sidebar-tabs-height` CSS variable as its minimum height. It includes the
-tab buttons' `--wapp-sidebar-tab-min-height`, the strip's top padding and border,
-and `--wapp-safe-area-bottom`; the button height alone is not the strip height.
-The framework uses the same dimensions for its tabs, so applications do not need
-to measure shell DOM or duplicate its spacing:
+For a bottom strip aligned with sidebar actions, use the public dock height.
+It includes the bottom safe area.
 
 ```css
 .connection-strip {
-  min-height: var(--wapp-sidebar-tabs-height);
+  min-height: var(--wapp-sidebar-dock-height);
 }
 ```
 

@@ -51,11 +51,10 @@ export interface SidebarAction {
   onAction?: () => void;
 }
 
-export interface SidebarTab {
-  id: string;
+export interface SidebarSectionAction {
   title: string;
-  label?: string;
-  icon?: ReactNode;
+  sectionId: string;
+  icon: ReactNode;
 }
 
 export type ActionMenuItem = {
@@ -99,7 +98,12 @@ export interface SidebarNode {
   route?: WebAppRoute;
   /** Synchronously gates the framework-owned row button; returning false prevents navigation. */
   onActivate?: () => boolean;
-  action?: SidebarAction;
+  action?: SidebarAction | SidebarSectionAction;
+  /** Top-level sections outside the initial list. Shortcuts open through a section action. */
+  destination?: "explore" | "shortcut";
+  /** Route-backed item whose children replace the list when selected. */
+  drillDown?: boolean;
+  emptyLabel?: string;
   actions?: ActionMenuItem[];
   /** Overrides sidebar context-menu and renderer actions; title-bar actions continue to use `actions`. */
   contextActions?: ActionMenuItem[];
@@ -107,6 +111,10 @@ export interface SidebarNode {
   swipeActions?: ActionMenuItem[];
   pinnable?: boolean;
   pinId?: string;
+  /** Compact shortcut artwork. Pins without it remain in the full pinned list. */
+  pinIcon?: ReactNode;
+  /** Suppress the shortcut without changing the saved pin. */
+  hidePin?: boolean;
   defaultCollapsed?: boolean;
   children?: SidebarNode[];
 }
@@ -118,5 +126,4 @@ export interface SidebarNodeSnapshot {
 
 export interface SidebarBuildContext {
   search: string;
-  activeTab?: string;
 }

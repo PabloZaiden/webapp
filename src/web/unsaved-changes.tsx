@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ConfirmModal } from "./components";
-import { replaceHashRoute, ROUTE_CHANGE_REQUEST } from "./routing";
+import { replaceHashRoute, ROUTE_CHANGE_REQUEST, type RouteChange } from "./routing";
 
 type RegisterGuard = (discard: () => void) => () => void;
 const GuardContext = createContext<RegisterGuard | null>(null);
@@ -8,7 +8,7 @@ const GuardContext = createContext<RegisterGuard | null>(null);
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const guards = useRef(new Map<symbol, () => void>());
   const allowing = useRef(false);
-  const [pendingHash, setPendingHash] = useState<string>();
+  const [pending, setPending] = useState<RouteChange>();
   const register = useCallback<RegisterGuard>((discard) => {
     const id = Symbol();
     guards.current.set(id, discard);
@@ -17,9 +17,9 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function request(event: Event) {
-      if (allowing.current || guards.current.size === 0 || !(event instanceof CustomEvent) || typeof event.detail !== "string") return;
+      if (allowing.current || guards.current.size === 0 || !(event instanceof CustomEvent) || typeof event.detail?.hash !== "string") return;
       event.preventDefault();
-      setPendingHash(event.detail);
+      setPending(event.detail);
     }
     function unload(event: BeforeUnloadEvent) {
       if (guards.current.size === 0) return;
@@ -39,12 +39,11 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
       reset();
       guards.current.delete(id);
     }
-    const hash = pendingHash;
-    setPendingHash(undefined);
-    if (hash === undefined) return;
+    setPending(undefined);
+    if (!pending) return;
     allowing.current = true;
     try {
-      replaceHashRoute(hash);
+      replaceHashRoute(pending.hash, pending.onCommit);
     } finally {
       allowing.current = false;
     }
@@ -52,7 +51,7 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
 
   return <GuardContext.Provider value={register}>
     {children}
-    <ConfirmModal isOpen={pendingHash !== undefined} onClose={() => setPendingHash(undefined)}
+    <ConfirmModal isOpen={pending !== undefined} onClose={() => setPending(undefined)}
       onConfirm={discard} title="Discard unsaved changes?" message="Your changes will not be saved."
       confirmLabel="Discard changes" variant="danger" />
   </GuardContext.Provider>;

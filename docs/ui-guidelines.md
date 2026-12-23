@@ -3,7 +3,7 @@
 The framework intentionally provides a consistent base UI:
 
 - Fixed sidebar header and main header share the same height.
-- Sidebar content scrolls independently; the title row, version footer and optional tab bar stay fixed.
+- Sidebar lists scroll independently of search, pinned shortcuts, the version footer and navigation actions.
 - Sidebar width is desktop-first and collapsible; mobile uses a drawer with backdrop.
 - Desktop sidebar collapse is a persisted shell preference; mobile drawer openness is transient and is reset when the responsive mode changes.
 - The app title in the sidebar navigates home.

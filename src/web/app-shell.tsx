@@ -1,14 +1,14 @@
-import { useEffect, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { IconButton } from "./components";
 import { useHeaderActionsSnapshot } from "./header-actions";
 import { HeaderNotifications } from "./header-notifications";
 import { HeaderActionBar } from "./header-action-bar";
-import { useInertElement, useOverlayLifecycle } from "./overlay";
-import { SidebarTree } from "./sidebar-tree";
+import { useBlockingOverlay, useInertElement, useOverlayLifecycle } from "./overlay";
+import { SidebarBrowser, type SidebarBrowserProps } from "./sidebar/browser";
 import { MainContentOverlay } from "./main-content-overlay";
 import { routeToHash } from "./routing";
 import type { SidebarCollapsedState } from "./sidebar-state";
-import type { ActionMenuItem, SidebarAction, SidebarNode, SidebarTab, WebAppRoute } from "./sidebar/types";
+import type { ActionMenuItem, SidebarAction, SidebarNode, WebAppRoute } from "./sidebar/types";
 import { nativeMenuAction, useNativeToolbar } from "./native-toolbar";
 import { useNativeHeaderLayout } from "./native-header-layout";
 import { useTheme } from "./theme";
@@ -54,10 +54,6 @@ function ActionIcon({ icon }: { icon?: ReactNode }) {
   return <>{icon}</>;
 }
 
-function sidebarTabInitial(title: string): string {
-  return Array.from(title.trim())[0]?.toUpperCase() ?? "?";
-}
-
 function normalizeAppIconSource(value: unknown): string | undefined {
   if (typeof value === "string") {
     const trimmed = value.trim();
@@ -69,7 +65,7 @@ function normalizeAppIconSource(value: unknown): string | undefined {
   return undefined;
 }
 
-export interface AppShellProps {
+export interface AppShellProps extends SidebarBrowserProps {
   appName: string;
   appIcon?: string | URL;
   homeRoute: WebAppRoute;
@@ -81,9 +77,7 @@ export interface AppShellProps {
   route: WebAppRoute;
   navigate: (route: WebAppRoute) => boolean;
   sidebarSearchEnabled: boolean;
-  sidebarTabs: SidebarTab[];
-  activeSidebarTab?: string;
-  onSidebarTabChange: (id: string) => void;
+  focusSearch: () => void;
   search: string;
   onSearchChange: (search: string) => void;
   sidebarSearchId: string;
@@ -117,9 +111,12 @@ export function AppShell({
   route,
   navigate,
   sidebarSearchEnabled,
-  sidebarTabs,
-  activeSidebarTab,
-  onSidebarTabChange,
+  focusSearch,
+  sidebarNavigation,
+  sidebarHomeTitle,
+  sidebarFooterAction,
+  pins,
+  pinTitle,
   search,
   onSearchChange,
   sidebarSearchId,
@@ -146,8 +143,17 @@ export function AppShell({
   const primaryActions = useSyncExternalStore(nativePrimarySource.subscribe, nativePrimarySource.getSnapshot, nativePrimarySource.getSnapshot);
   const { preference: theme } = useTheme();
   const mainHeaderRef = useRef<HTMLElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const blocked = useBlockingOverlay(sidebarRef);
   useEffect(() => {
     function handleSidebarShortcut(event: KeyboardEvent) {
+      if (!blocked && sidebarSearchEnabled && event.key.toLowerCase() === "k"
+        && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey
+        && !event.isComposing && !event.defaultPrevented && !isSidebarShortcutEditableTarget(event.target)) {
+        event.preventDefault();
+        focusSearch();
+        return;
+      }
       if (
         event.key.toLowerCase() !== "b"
         || event.altKey
@@ -168,19 +174,12 @@ export function AppShell({
 
     document.addEventListener("keydown", handleSidebarShortcut);
     return () => document.removeEventListener("keydown", handleSidebarShortcut);
-  }, [isMobile, toggleSidebarCollapsed]);
+  }, [blocked, focusSearch, isMobile, sidebarSearchEnabled, toggleSidebarCollapsed]);
 
   const sidebarToggleLabel = sidebarCollapsed ? "Show sidebar" : "Collapse sidebar";
   const appIconSource = normalizeAppIconSource(appIcon);
   const hasAppIcon = Boolean(appIconSource);
-  const sidebarTabRefs = useRef(new Map<string, HTMLButtonElement>());
   const closeSidebar = () => setSidebarOpen(false);
-  const sidebarRef = useRef<HTMLElement>(null);
-  const sidebarScrollRef = useRef<HTMLDivElement>(null);
-  const activateSidebarTab = (id: string) => {
-    sidebarScrollRef.current?.scrollTo({ top: 0, behavior: "instant" });
-    onSidebarTabChange(id);
-  };
   const nativeLayout = useNativeHeaderLayout(mainHeaderRef, sidebarRef);
   const drawerLayerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -199,9 +198,10 @@ export function AppShell({
     inertTargets: [mainRef.current],
   });
   const drawerLayerZIndex = drawerOverlay.zIndex ?? 80;
-  const navigateFromSidebar = (nextRoute: WebAppRoute) => {
+  const navigateFromSidebar = (nextRoute: WebAppRoute, reason?: "context") => {
     const selected = routeToHash(nextRoute) === routeToHash(route) || navigate(nextRoute);
-    if (selected) {
+    if (selected && reason !== "context") {
+      sidebarNavigation.selectRoute(nextRoute);
       closeSidebar();
     }
     return selected;
@@ -274,32 +274,6 @@ export function AppShell({
     primary: nativePrimaryActions,
     menu: nativeOverflowActions,
   });
-  const handleSidebarTabKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, tabId: string) => {
-    const currentIndex = sidebarTabs.findIndex((tab) => tab.id === tabId);
-    if (currentIndex < 0 || sidebarTabs.length < 2) {
-      return;
-    }
-
-    let nextIndex = currentIndex;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      nextIndex = (currentIndex + 1) % sidebarTabs.length;
-    } else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      nextIndex = (currentIndex - 1 + sidebarTabs.length) % sidebarTabs.length;
-    } else if (event.key === "Home") {
-      nextIndex = 0;
-    } else if (event.key === "End") {
-      nextIndex = sidebarTabs.length - 1;
-    } else {
-      return;
-    }
-
-    event.preventDefault();
-    const nextTab = sidebarTabs[nextIndex];
-    if (nextTab) {
-      activateSidebarTab(nextTab.id);
-      sidebarTabRefs.current.get(nextTab.id)?.focus();
-    }
-  };
 
   return (
     <main
@@ -350,7 +324,7 @@ export function AppShell({
           id="wapp-sidebar"
           tabIndex={-1}
           style={nativeLayout.sidebar}
-          className={`wapp-sidebar${sidebarTabs.length ? " wapp-sidebar-with-tabs" : ""}`}
+          className="wapp-sidebar"
         >
         {!nativeToolbar.active ? <div className="wapp-sidebar-header">
           <button
@@ -388,12 +362,12 @@ export function AppShell({
             </div>
           </div>
         </div> : null}
-        <div ref={sidebarScrollRef} className="wapp-sidebar-scroll">
           {sidebarSearchEnabled ? (
             <div className="wapp-search">
               <label className="sr-only" htmlFor={sidebarSearchId}>Search</label>
               <div className={`wapp-search-input-wrap${search.length > 0 ? " wapp-search-input-wrap--clearable" : ""}`}>
-                <input id={sidebarSearchId} ref={sidebarSearchInputRef} value={search} onInput={(event) => onSearchChange(event.currentTarget.value)} placeholder="Search" />
+                <input id={sidebarSearchId} ref={sidebarSearchInputRef} value={search} onInput={(event) => onSearchChange(event.currentTarget.value)}
+                  aria-keyshortcuts="Control+k Meta+k" placeholder="Search all" />
                 {search.length > 0 ? (
                   <button
                     type="button"
@@ -410,50 +384,18 @@ export function AppShell({
               </div>
             </div>
           ) : null}
-          {sidebarStatus}
-          <SidebarTree nodes={nodes} route={route} navigate={navigateFromSidebar} collapsed={collapsed} toggleCollapsed={toggleCollapsed} searchActive={searchActive} />
-        </div>
-        {sidebarBottomContent != null && sidebarBottomContent !== false ? (
-          <div className="wapp-sidebar-bottom-content">{sidebarBottomContent}</div>
-        ) : null}
-        <div className="wapp-sidebar-footer">v{effectiveVersion}<button type="button" aria-label="Reload" onClick={() => window.location.reload()}><Icon name="refresh" /></button></div>
-        {sidebarTabs.length ? (
-          <nav className="wapp-sidebar-tabs" aria-label="Sidebar sections">
-            <div className={`wapp-sidebar-tabs-list${sidebarTabs.length > 5 ? " scrollable" : ""}`} role="tablist">
-              {sidebarTabs.map((tab) => {
-                const generatedIcon = tab.icon === undefined;
-                const icon = generatedIcon ? sidebarTabInitial(tab.title) : tab.icon;
-                const hasIcon = icon !== null && icon !== undefined && icon !== false && icon !== "";
-                const visibleLabel = tab.label ?? (hasIcon ? undefined : tab.title);
-                const isActive = activeSidebarTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-label={tab.title}
-                    aria-selected={isActive}
-                    tabIndex={isActive ? 0 : -1}
-                    className={`wapp-sidebar-tab${isActive ? " active" : ""}`}
-                    title={tab.title}
-                    ref={(element) => {
-                      if (element) {
-                        sidebarTabRefs.current.set(tab.id, element);
-                      } else {
-                        sidebarTabRefs.current.delete(tab.id);
-                      }
-                    }}
-                    onClick={() => activateSidebarTab(tab.id)}
-                    onKeyDown={(event) => handleSidebarTabKeyDown(event, tab.id)}
-                  >
-                    {hasIcon ? <span className={`wapp-sidebar-tab-icon${generatedIcon ? " initial" : ""}`} aria-hidden="true">{icon}</span> : null}
-                    {visibleLabel ? <span className="wapp-sidebar-tab-label">{visibleLabel}</span> : null}
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-        ) : null}
+        <SidebarBrowser
+          sidebarNavigation={sidebarNavigation} sidebarHomeTitle={sidebarHomeTitle} sidebarFooterAction={sidebarFooterAction}
+          pins={pins} pinTitle={pinTitle} search={search} searchActive={searchActive} status={sidebarStatus}
+          nodes={nodes} route={route} navigate={navigateFromSidebar} runAction={runSidebarHeaderAction}
+          collapsed={collapsed} toggleCollapsed={toggleCollapsed} visible={isMobile ? drawerOpen : !sidebarCollapsed}
+          bottom={<>
+            {sidebarBottomContent != null && sidebarBottomContent !== false ? (
+              <div className="wapp-sidebar-bottom-content">{sidebarBottomContent}</div>
+            ) : null}
+            <div className="wapp-sidebar-footer">v{effectiveVersion}<button type="button" aria-label="Reload" onClick={() => window.location.reload()}><Icon name="refresh" /></button></div>
+          </>}
+        />
         </aside>
       </div>
       <section ref={mainRef} className="wapp-main">
