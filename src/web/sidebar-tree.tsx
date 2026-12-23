@@ -191,7 +191,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
           </SidebarItemButton>
         );
         return (
-          <div className={`wapp-sidebar-item-wrap ${hasToggleGutter ? "has-toggle-gutter" : ""}`} key={node.id} style={sidebarIndentStyle(level, parentKind)}>
+          <div className={`wapp-sidebar-item-wrap ${hasToggleGutter && !backButton ? "has-toggle-gutter" : ""}`} key={node.id} style={sidebarIndentStyle(level, parentKind)}>
             {backButton}
             {hasChildren ? <button type="button" className="wapp-tree-toggle" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} disabled={searchActive} onClick={toggleNodeCollapsed}>{isCollapsed ? "▶" : "▼"}</button> : null}
             {node.swipeActions?.length ? (
