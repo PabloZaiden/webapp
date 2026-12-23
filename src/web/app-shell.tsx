@@ -222,7 +222,7 @@ export function AppShell({
   };
   const navigateHome = () => {
     const commit = () => {
-      sidebarNavigation.reset();
+      sidebarNavigation.resetForHome(homeRoute);
       closeSidebar();
     };
     if (routeToHash(route) === routeToHash(homeRoute)) commit();

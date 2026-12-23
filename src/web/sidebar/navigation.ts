@@ -22,6 +22,7 @@ export function useSidebarNavigation({ snapshot, items, results, route, navigate
   const currentDetail = detailFor(route)?.id;
   const scope = destinations.find((node) => node.id === scopeId) ?? details.find((node) => node.id === scopeId);
   const lastHomeRoute = useRef<WebAppRoute | null>(null);
+  const explicitHomeHash = useRef<string | null>(null);
 
   function openScope(id: string | null) {
     setSearch("");
@@ -29,10 +30,18 @@ export function useSidebarNavigation({ snapshot, items, results, route, navigate
     setScopeId(id);
   }
   const reset = () => openScope(null);
+  function resetForHome(target: WebAppRoute) {
+    explicitHomeHash.current = routeToHash(target);
+    reset();
+  }
 
+  // Home can itself be a detail. Keep the initial list even if its node loads later.
+  useLayoutEffect(() => {
+    if (explicitHomeHash.current !== routeToHash(route)) explicitHomeHash.current = null;
+  }, [route]);
   // A direct link or navigation from outside the sidebar can also open a detail.
   useLayoutEffect(() => {
-    if (currentDetail) {
+    if (currentDetail && !explicitHomeHash.current) {
       setPanel(null);
       setScopeId(currentDetail);
       setSearch("");
@@ -67,7 +76,7 @@ export function useSidebarNavigation({ snapshot, items, results, route, navigate
     ? [{ ...scope, children: undefined }, ...scope.children ?? []]
     : [{ ...scope, sectionStyle: "heading" as const }]);
   return {
-    nodes, showSection, selectRoute, panel, setPanel, reset,
+    nodes, showSection, selectRoute, panel, setPanel, reset, resetForHome,
     detailPinId: scope?.drillDown ? scope.pinId ?? scope.id : undefined,
     searchSummary: results?.length ? home.find((node) => node.sectionStyle === "heading") : undefined,
     explore: destinations.filter((node) => node.destination === "explore"),
