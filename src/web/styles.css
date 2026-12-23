@@ -470,6 +470,7 @@ textarea::placeholder {
 
 .has-shortcuts > .wapp-search:not(:focus-within) input:placeholder-shown {
   padding: 0;
+  background: transparent;
   cursor: pointer;
 }
 
@@ -813,19 +814,6 @@ textarea::placeholder {
   color: var(--wapp-sidebar-active-text);
 }
 
-.wapp-sidebar .wapp-sidebar-item.active {
-  position: relative;
-}
-
-.wapp-sidebar .wapp-sidebar-item.active::before {
-  content: "";
-  position: absolute;
-  inset: 0.5rem auto 0.5rem 0;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--sidebar-accent);
-}
-
 :root.dark .wapp-sidebar-item.active {
   background: var(--wapp-sidebar-active-bg);
   color: var(--wapp-sidebar-active-text);
@@ -1069,7 +1057,6 @@ textarea::placeholder {
   position: relative;
   flex: 0 0 2.25rem;
   overflow: visible;
-  background: var(--wapp-surface);
   color: var(--wapp-muted);
 }
 
@@ -1264,7 +1251,16 @@ textarea::placeholder {
   cursor: default;
 }
 
-:is(.wapp-sidebar-dock, .wapp-pin-shelf, .wapp-explore-list) button:is(:hover:not(:disabled), [aria-expanded="true"], [aria-current="page"]),
+@media (hover: hover) {
+  .has-shortcuts > .wapp-search:not(:focus-within) input:placeholder-shown:hover,
+  .wapp-pin-shelf button:hover:not(:disabled) {
+    background: var(--wapp-sidebar-active-bg);
+    color: var(--wapp-sidebar-active-text);
+  }
+}
+
+:is(.wapp-sidebar-dock, .wapp-explore-list) button:hover:not(:disabled),
+:is(.wapp-sidebar-dock, .wapp-pin-shelf, .wapp-explore-list) button:is([aria-expanded="true"], [aria-current="page"]),
 .wapp-sidebar-back:hover {
   background: var(--wapp-sidebar-active-bg);
   color: var(--wapp-sidebar-active-text);
