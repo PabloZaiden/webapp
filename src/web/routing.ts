@@ -155,6 +155,10 @@ export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTra
     scope.style.viewTransitionName = "wapp-main-content";
     const start = (scope as ViewTransitionElement).startViewTransition;
     const transition = start ? start.call(scope, update) : document.startViewTransition(update);
+    // Skipping a slow or superseded snapshot rejects ready even when finished resolves.
+    void transition.ready.catch((error: unknown) => {
+      if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
+    });
     const cleanup = () => {
       if (activeTransition.current !== controller) return;
       scope.style.removeProperty("view-transition-name");
