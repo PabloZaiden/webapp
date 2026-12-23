@@ -1170,6 +1170,13 @@ textarea::placeholder {
   --panel-y: -0.75rem;
 }
 
+.wapp-sidebar-pins > .wapp-sidebar-section-title {
+  position: sticky;
+  top: -0.375rem;
+  z-index: 1;
+  background: var(--wapp-content-bg);
+}
+
 .wapp-sidebar-explore {
   bottom: 0;
   --panel-y: 1.25rem;

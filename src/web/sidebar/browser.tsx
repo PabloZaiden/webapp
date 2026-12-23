@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { isTopmostOverlayElement, MenuOwner, ownedMenus } from "../overlay";
-import { routeMatches } from "../routing";
+import { routeMatches, routeToHash } from "../routing";
 import { SidebarTree, type SidebarTreeProps } from "../sidebar-tree";
 import type { SidebarNavigation } from "./navigation";
 import type { SidebarAction, SidebarNode } from "./types";
@@ -54,7 +54,16 @@ function PinIcon({ filled }: { filled: boolean }) {
 
 function PinPanel({ pins, pinTitle, pinEditor, children }: Pick<SidebarBrowserProps, "pins" | "pinTitle" | "pinEditor"> & { children: ReactNode }) {
   const [editing, setEditing] = useState(!pins.length);
-  const items = pinEditor?.items.filter((item) => !item.hidePin && !item.onActivate) ?? [];
+  // Different branches can expose the same destination under separate pin IDs.
+  const choices = new Map<string, SidebarNode>();
+  if (pinEditor) {
+    for (const item of pinEditor.items) {
+      if (item.hidePin || item.onActivate || !item.route) continue;
+      const key = routeToHash(item.route);
+      if (!choices.has(key) || pinEditor.ids.has(item.pinId ?? item.id)) choices.set(key, item);
+    }
+  }
+  const items = [...choices.values()];
   const edit = editing && pinEditor && items.length > 0;
   return <>
     <div className="wapp-sidebar-section-title">
