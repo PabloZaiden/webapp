@@ -3,12 +3,12 @@ import { AppShell } from "./app-shell";
 import { getWebAppClientVersion } from "./api-client";
 import { Button, EmptyState, ErrorState, Panel } from "./components";
 import { useMobileBreakpoint, useMobileSidebarSwipe, useMobileViewportHeight } from "./mobile-hooks";
-import { routeToHash, supportsElementViewTransitions, useRoute } from "./routing";
+import { routeMatches, routeToHash, supportsElementViewTransitions, useRoute } from "./routing";
 import { flattenSidebarItems, useSidebarCollapsedState, useSidebarDesktopCollapsedState, useSidebarPins } from "./sidebar-state";
 import { useSidebarNavigation } from "./sidebar/navigation";
 import { SettingsView } from "./settings/settings-view";
 import type { HeaderContext, WebAppRootController, WebAppRootProps } from "./root-types";
-import type { ActionMenuItem, SidebarNode, SidebarNodeSnapshot, WebAppRoute } from "./sidebar/types";
+import type { ActionMenuItem, SidebarNode, SidebarNodeSnapshot } from "./sidebar/types";
 import { HeaderActionsProvider } from "./header-actions";
 import { ThemeProvider } from "./theme";
 import { AppearanceProvider } from "./appearance";
@@ -28,13 +28,6 @@ export type {
   WebAppRootController,
   WebAppRootProps,
 } from "./root-types";
-
-function routeMatches(left: WebAppRoute | undefined, right: WebAppRoute): boolean {
-  if (!left) {
-    return false;
-  }
-  return left.view === right.view && Object.entries(left).every(([key, value]) => key === "view" || right[key] === value);
-}
 
 function sidebarNodeKey(node: SidebarNode): string {
   return node.pinId ?? node.id;

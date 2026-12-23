@@ -198,9 +198,9 @@ export function AppShell({
     inertTargets: [mainRef.current],
   });
   const drawerLayerZIndex = drawerOverlay.zIndex ?? 80;
-  const navigateFromSidebar = (nextRoute: WebAppRoute) => {
+  const navigateFromSidebar = (nextRoute: WebAppRoute, reason?: "context") => {
     const selected = routeToHash(nextRoute) === routeToHash(route) || navigate(nextRoute);
-    if (selected) {
+    if (selected && reason !== "context") {
       sidebarNavigation.selectRoute(nextRoute);
       closeSidebar();
     }

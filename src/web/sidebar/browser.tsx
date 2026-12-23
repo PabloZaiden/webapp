@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { OverflowIcon } from "../components";
+import { routeMatches } from "../routing";
 import { SidebarTree, type SidebarTreeProps } from "../sidebar-tree";
 import type { SidebarNavigation } from "./navigation";
 import type { SidebarAction, SidebarNode } from "./types";
@@ -56,7 +57,7 @@ export function SidebarBrowser({
       <div>
         {shortcuts.map((node) => (
           <button key={node.id} type="button" title={node.title} aria-label={node.title}
-            aria-current={node.route && Object.entries(node.route).every(([k,v]) => tree.route[k] === v) ? "page" : undefined}
+            aria-current={routeMatches(node.route, tree.route) ? "page" : undefined}
             onClick={() => node.route && tree.navigate(node.route)}>
             {node.pinIcon}
           </button>

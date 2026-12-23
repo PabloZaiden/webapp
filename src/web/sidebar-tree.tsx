@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentPropsWithoutRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { ActionMenu, Badge, ContextMenu, formatStatusLabel, type ContextMenuPosition } from "./components";
 import { AnimatedList, Collapsible } from "./motion";
-import { routeToHash } from "./routing";
+import { routeMatches, routeToHash } from "./routing";
 import type { SidebarCollapsedState } from "./sidebar-state";
 import type { SidebarItemLayout, SidebarNode, WebAppRoute } from "./sidebar/types";
 import { SwipeActions } from "./sidebar/swipe-actions";
@@ -11,7 +11,7 @@ type SidebarTreeParentKind = "root" | "section" | "item";
 export type SidebarTreeProps = {
   nodes: SidebarNode[];
   route: WebAppRoute;
-  navigate: (route: WebAppRoute) => boolean;
+  navigate: (route: WebAppRoute, reason?: "context") => boolean;
   collapsed: SidebarCollapsedState;
   toggleCollapsed: (id: string, isCollapsed: boolean) => void;
   searchActive: boolean;
@@ -19,10 +19,6 @@ export type SidebarTreeProps = {
   level?: number;
   parentKind?: SidebarTreeParentKind;
 };
-
-function isNodeActive(node: SidebarNode, route: WebAppRoute): boolean {
-  return node.route?.view === route.view && Object.entries(node.route).every(([key, value]) => key === "view" || route[key] === value);
-}
 
 function sidebarIndentStyle(level: number, parentKind: SidebarTreeParentKind): { marginLeft?: string } | undefined {
   if (level <= 0 || parentKind === "item") {
@@ -84,15 +80,16 @@ type SidebarTreeLevelProps = SidebarTreeProps & {
 
 function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, searchActive, showSection, level = 0, parentKind = "root", openSwipeId, setOpenSwipeId }: SidebarTreeLevelProps) {
   const [contextMenu, setContextMenu] = useState<{ position: ContextMenuPosition; nodeId: string } | null>(null);
-  const hasToggleGutter = nodes.some((node) => node.type === "item" && !node.drillDown && Boolean(node.children?.length));
+  const showsChildren = (node: SidebarNode) => (searchActive || !node.drillDown) && Boolean(node.children?.length);
+  const hasToggleGutter = nodes.some((node) => node.type === "item" && showsChildren(node));
   const contextNode = contextMenu ? nodes.find((node) => node.id === contextMenu.nodeId) : undefined;
   const contextActions = contextNode?.contextActions ?? contextNode?.actions ?? [];
-  const contextMenuReady = contextNode && (contextNode.drillDown || !contextNode.route || isNodeActive(contextNode, route)) && contextActions.length > 0;
+  const contextMenuReady = contextNode && (contextNode.drillDown || !contextNode.route || routeMatches(contextNode.route, route)) && contextActions.length > 0;
   return (
     <>
       <AnimatedList className={`wapp-sidebar-tree-level wapp-sidebar-tree-level-${level}`}>
         {nodes.map((node) => {
-        const hasChildren = !node.drillDown && Boolean(node.children?.length);
+        const hasChildren = showsChildren(node);
         const storedIsCollapsed = collapsed[node.id] ?? node.defaultCollapsed ?? false;
         const isCollapsed = searchActive && hasChildren ? false : storedIsCollapsed;
         const toggleAriaLabel = searchActive ? `Toggling unavailable during search for ${node.title}` : `${isCollapsed ? "Expand" : "Collapse"} ${node.title}`;
@@ -134,7 +131,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
                 ) : null}
               </div>
               {hasChildren ? (
-                <Collapsible open={!isCollapsed} className="wapp-sidebar-collapsible">
+                <Collapsible open={!isCollapsed} animateOnMount={false} className="wapp-sidebar-collapsible">
                   <SidebarTreeLevel nodes={node.children ?? []} route={route} navigate={navigate} collapsed={collapsed} toggleCollapsed={toggleCollapsed} searchActive={searchActive} showSection={showSection} level={level + 1} parentKind="section" openSwipeId={openSwipeId} setOpenSwipeId={setOpenSwipeId} />
                 </Collapsible>
               ) : null}
@@ -142,20 +139,20 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
             </section>
           );
         }
-        const active = isNodeActive(node, route);
+        const active = routeMatches(node.route, route);
         const actions = node.contextActions ?? node.actions ?? [];
-        const activate = () => {
+        const activate = (reason?: "context") => {
           if (node.onActivate?.() === false) {
             return false;
           }
-          if (node.route && !navigate(node.route)) {
+          if (node.route && !navigate(node.route, reason)) {
             return false;
           }
           return true;
         };
         const handleContextMenu = (event: ReactMouseEvent<HTMLButtonElement>) => {
           const mayUpdateActions = node.onActivate || (node.route && routeToHash(node.route) !== routeToHash(route));
-          if ((node.drillDown ? node.onActivate?.() === false : !activate()) || (!actions.length && !mayUpdateActions)) {
+          if ((node.drillDown ? node.onActivate?.() === false : !activate("context")) || (!actions.length && !mayUpdateActions)) {
             setContextMenu(null);
             return;
           }
@@ -174,7 +171,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         });
         const itemContent = customContent ?? <SidebarItemContent node={node} />;
         const itemButton = (
-          <SidebarItemButton itemLayout={node.itemLayout} active={active} onClick={activate} onContextMenu={handleContextMenu}>
+          <SidebarItemButton itemLayout={node.itemLayout} active={active} onClick={() => activate()} onContextMenu={handleContextMenu}>
             {itemContent}
           </SidebarItemButton>
         );
@@ -192,7 +189,7 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
               </div>
             ) : itemButton}
             {hasChildren ? (
-              <Collapsible open={!isCollapsed} className="wapp-sidebar-children">
+              <Collapsible open={!isCollapsed} animateOnMount={false} className="wapp-sidebar-children">
                 <SidebarTreeLevel nodes={node.children ?? []} route={route} navigate={navigate} collapsed={collapsed} toggleCollapsed={toggleCollapsed} searchActive={searchActive} showSection={showSection} level={level + 1} parentKind="item" openSwipeId={openSwipeId} setOpenSwipeId={setOpenSwipeId} />
               </Collapsible>
             ) : null}

@@ -558,6 +558,7 @@ textarea::placeholder {
 }
 
 .wapp-sidebar-item-wrap.has-toggle-gutter > .wapp-sidebar-item,
+.wapp-sidebar-item-wrap.has-toggle-gutter > .wapp-sidebar-detail,
 .wapp-sidebar-item-wrap.has-toggle-gutter > .wapp-sidebar-swipe,
 .wapp-sidebar-item-wrap.has-toggle-gutter > .wapp-sidebar-children {
   grid-column: 2;

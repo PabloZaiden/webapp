@@ -105,23 +105,28 @@ export function Presence({
 
 export function Collapsible({
   open,
+  animateOnMount = true,
   id,
   className = "",
   duration = MOTION_NORMAL_MS,
   children,
 }: {
   open: boolean;
+  animateOnMount?: boolean;
   id?: string;
   className?: string;
   duration?: number;
   children: ReactNode;
 }) {
   const collapsibleRef = useRef<HTMLDivElement>(null);
+  // Initially open sidebar branches need their full height for scroll restoration.
+  const skipEnter = useRef(open && !animateOnMount);
 
   useEffect(() => {
     if (open) {
       return;
     }
+    skipEnter.current = false;
     const activeElement = document.activeElement;
     if (activeElement instanceof HTMLElement && collapsibleRef.current?.contains(activeElement)) {
       activeElement.blur();
@@ -134,7 +139,7 @@ export function Collapsible({
         <div
           ref={collapsibleRef}
           id={id}
-          className={`wapp-collapsible wapp-collapsible-${state} ${className}`.trim()}
+          className={`wapp-collapsible wapp-collapsible-${skipEnter.current && state === "enter" ? "idle" : state} ${className}`.trim()}
           data-open={open ? "true" : "false"}
           aria-hidden={open ? undefined : true}
         >

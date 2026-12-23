@@ -8,8 +8,14 @@ type ViewTransitionScopeRef = { readonly current: HTMLElement | null };
 export const ROUTE_CHANGE_REQUEST = "wapp:route-change-request";
 let approvedHash: string | undefined;
 
-function requestRouteChange(hash: string): boolean {
-  return window.dispatchEvent(new CustomEvent<string>(ROUTE_CHANGE_REQUEST, { detail: hash, cancelable: true }));
+export type RouteChange = { hash: string; onCommit?: () => void };
+
+function requestRouteChange(hash: string, onCommit?: () => void): boolean {
+  return window.dispatchEvent(new CustomEvent<RouteChange>(ROUTE_CHANGE_REQUEST, { detail: { hash, onCommit }, cancelable: true }));
+}
+
+export function routeMatches(left: WebAppRoute | undefined, right: WebAppRoute): boolean {
+  return left?.view === right.view && Object.entries(left).every(([key, value]) => right[key] === value);
 }
 
 type ViewTransitionElement = HTMLElement & {
@@ -27,12 +33,12 @@ export function routeToHash(route: WebAppRoute): string {
   return `#/${route.view}${params.size ? `?${params.toString()}` : ""}`;
 }
 
-export function replaceHashRoute(hash: string): boolean {
+export function replaceHashRoute(hash: string, onCommit?: () => void): boolean {
   const normalizedHash = hash.startsWith("#") ? hash : `#${hash}`;
   if (window.location.hash === normalizedHash) {
     return false;
   }
-  if (!requestRouteChange(normalizedHash)) {
+  if (!requestRouteChange(normalizedHash, onCommit)) {
     return false;
   }
 
@@ -54,6 +60,7 @@ export function replaceHashRoute(hash: string): boolean {
     approvedHash = previousApprovedHash;
     window.removeEventListener("hashchange", markHashChangeEmitted);
   }
+  onCommit?.();
   return true;
 }
 
@@ -134,8 +141,8 @@ export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTra
     return () => window.removeEventListener("hashchange", listener);
   }, [commitRoute, defaultRoute]);
 
-  const navigate = useCallback((next: WebAppRoute) => {
-    return replaceWebAppRoute(next);
+  const navigate = useCallback((next: WebAppRoute, onCommit?: () => void) => {
+    return replaceHashRoute(routeToHash(next), onCommit);
   }, []);
 
   return { route, navigate };
