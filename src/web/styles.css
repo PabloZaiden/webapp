@@ -3671,12 +3671,6 @@ select.wapp-input,
   min-width: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  animation: wapp-fade-in var(--wapp-motion-fast) var(--wapp-motion-ease) both;
-}
-
-.wapp-mobile-drawer-layer,
-.wapp-dialog-layer,
-.wapp-modal-layer {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3686,6 +3680,24 @@ select.wapp-input,
 .wapp-mobile-drawer-layer {
   display: none;
   padding: 0;
+  animation: wapp-fade-in var(--wapp-motion-fast) var(--wapp-motion-ease) both;
+}
+
+.wapp-dialog-layer,
+.wapp-modal-layer {
+  transition: opacity var(--wapp-route-duration) ease-in-out;
+}
+
+@starting-style {
+  .wapp-dialog-layer,
+  .wapp-modal-layer {
+    opacity: 0;
+  }
+}
+
+.wapp-dialog-layer[data-closing],
+.wapp-modal-layer[data-closing] {
+  opacity: 0;
 }
 
 .wapp-mobile-backdrop,
@@ -3712,7 +3724,6 @@ select.wapp-input,
 
 .wapp-dialog-backdrop {
   z-index: 0;
-  animation: wapp-fade-in var(--wapp-motion-fast) var(--wapp-motion-ease) both;
 }
 
 .wapp-dialog {
@@ -3729,11 +3740,10 @@ select.wapp-input,
   background: var(--wapp-surface);
   padding: 0;
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.48);
-  animation: wapp-fade-in var(--wapp-motion-fast) var(--wapp-motion-ease) both;
 }
 
-.wapp-dialog.wapp-motion-exit {
-  animation-name: wapp-fade-out;
+:not(.wapp-dialog-layer, .wapp-auth-screen) > .wapp-dialog {
+  animation: wapp-fade-in var(--wapp-route-duration) ease-in-out;
 }
 
 .wapp-dialog-title {
@@ -3803,8 +3813,6 @@ select.wapp-input,
   padding: 0.75rem 1rem max(0.75rem, var(--wapp-mobile-bottom-clearance));
 }
 
-.wapp-dialog-layer.wapp-motion-exit,
-.wapp-modal-layer.wapp-motion-exit,
 .wapp-mobile-drawer-layer.wapp-motion-exit {
   animation: wapp-fade-out var(--wapp-motion-fast) var(--wapp-motion-ease) both;
   pointer-events: auto;
@@ -3823,11 +3831,6 @@ select.wapp-input,
   background: var(--wapp-surface);
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.48);
   outline: none;
-  animation: wapp-fade-in var(--wapp-motion-fast) var(--wapp-motion-ease) both;
-}
-
-.wapp-modal.wapp-motion-exit {
-  animation-name: wapp-fade-out;
 }
 
 .wapp-modal-sm {

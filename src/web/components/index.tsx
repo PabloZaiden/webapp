@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/types";
-import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
+import { AnimatedList, MOTION_FAST_MS, MOTION_NORMAL_MS, usePresence } from "../motion";
 import { routeLoadingRef } from "../screen-fade";
 import { isTopmostOverlayElement, useMenuPortal, useOverlayLifecycle } from "../overlay";
 import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, splitQuickActionMenuItems, submitActionMenuForm } from "../action-menu-item";
@@ -708,6 +708,7 @@ export function Modal({
   const layerRef = useRef<HTMLDivElement>(null);
   const overlay = useOverlayLifecycle({
     open: isOpen,
+    duration: MOTION_NORMAL_MS,
     surfaceRef: modalRef,
     layerRef,
     onEscape: onClose,
@@ -730,7 +731,8 @@ export function Modal({
   return createPortal(
     <div
       ref={layerRef}
-      className={`wapp-modal-layer wapp-motion-${overlay.state}`}
+      className="wapp-modal-layer"
+      data-closing={!isOpen || undefined}
       aria-hidden={isOpen ? undefined : true}
       style={overlay.zIndex === undefined ? undefined : { zIndex: overlay.zIndex }}
     >
@@ -743,7 +745,8 @@ export function Modal({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`wapp-modal wapp-modal-${size} wapp-motion-${overlay.state} ${className}`}
+        className={`wapp-modal wapp-modal-${size} ${className}`}
+        inert={!isOpen}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -887,6 +890,7 @@ export function ConfirmDialog({
   const titleId = useId();
   const overlay = useOverlayLifecycle({
     open,
+    duration: MOTION_NORMAL_MS,
     surfaceRef: dialogRef,
     layerRef,
     onEscape: loading ? undefined : onCancel,
@@ -902,7 +906,8 @@ export function ConfirmDialog({
   return createPortal(
     <div
       ref={layerRef}
-      className={`wapp-dialog-layer wapp-motion-${overlay.state}`}
+      className="wapp-dialog-layer"
+      data-closing={!open || undefined}
       role="presentation"
       aria-hidden={open ? undefined : true}
       style={overlay.zIndex === undefined ? undefined : { zIndex: overlay.zIndex }}
@@ -916,7 +921,8 @@ export function ConfirmDialog({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`wapp-dialog wapp-motion-${overlay.state}`}
+        className="wapp-dialog"
+        inert={!open}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

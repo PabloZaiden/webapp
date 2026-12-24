@@ -388,6 +388,9 @@ Use these captures as the manual visual baseline before changing shell, sidebar,
 All destructive delete actions must use the framework `ConfirmDialog` before calling the delete endpoint. Server lifecycle actions such as kill/reboot must also require confirmation and show the standard 15-second shutdown countdown progress bar after the request succeeds.
 
 Framework dialogs and modal forms handle Enter as the primary/confirm action and Escape as cancel/close. Do not reimplement this keyboard behavior in app-local modal code.
+Keep `Modal`, `ConfirmModal` and `ConfirmDialog` mounted and toggle `isOpen`
+or `open` so the entire layer can fade in and out with the screen timing.
+Put expensive content inside the modal rather than conditionally mounting the modal itself.
 
 Prefer the framework action-menu pattern for app commands. Actions such as New task, New note, New project, archive, delete, or state transitions should live in `SidebarNode.actions` so they appear behind the quiet overflow title-bar/item action menus. Destructive actions should be marked `destructive: true`; the framework also treats delete-labelled actions defensively, renders them red, and orders them last. Use discrete buttons mainly for form submission or inline controls that cannot reasonably live in an action menu.
 
