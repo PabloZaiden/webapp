@@ -127,14 +127,23 @@ export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTra
   const currentView = useRef(route.view);
   const commitRoute = useCallback((nextRoute: WebAppRoute) => {
     activeTransition.current?.abort();
-    const main = transitionScopeRef?.current;
+    const scope = transitionScopeRef?.current;
     const categoryChange = currentView.current === "settings" && nextRoute.view === "settings";
-    const scope = categoryChange ? main?.querySelector<HTMLElement>(".wapp-settings-content") ?? main : main;
     const commit = () => {
       currentView.current = nextRoute.view;
       setRoute(nextRoute);
     };
     if (!scope || document.hidden || prefersReducedMotion() || !supportsViewTransitions()) {
+      commit();
+      return;
+    }
+
+    scope.classList.remove("wapp-route-delayed");
+    const panel = categoryChange && scope.querySelector<HTMLElement>(".wapp-settings-content");
+    if (panel) {
+      // WebKit can leave a tall panel clipped after snapshotting it inside
+      // the Settings scroller. Fade the keyed live content instead.
+      panel.classList.add("wapp-route-delayed");
       commit();
       return;
     }
@@ -150,8 +159,6 @@ export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTra
         scope.classList.add("wapp-route-delayed");
       });
     };
-    main?.classList.remove("wapp-route-delayed");
-    scope.classList.remove("wapp-route-delayed");
     scope.style.viewTransitionName = "wapp-main-content";
     const start = (scope as ViewTransitionElement).startViewTransition;
     const transition = start ? start.call(scope, update) : document.startViewTransition(update);
