@@ -160,10 +160,12 @@ relocate framework DOM.
 ## Main content primitives
 
 Use `<LoadingState routePending />` for the initial route load only. The
-shell briefly holds the outgoing snapshot while this marker is present.
-Slow routes show their loading state, then fade in when it is replaced by
-content, an empty state or an error. Do not mark background refreshes or
-independently loading panels as pending.
+destination fades in immediately without waiting for data. A visible loading
+state crossfades into content, an empty state or an error. Do not mark
+background refreshes or independently loading panels as pending. For a local
+screen switch without a route change, attach the ref returned by
+`useScreenFade(screen)` to the changing region to preserve mounted controls
+and drafts. Use a stable screen identifier, not a data revision.
 
 Use these first:
 

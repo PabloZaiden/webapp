@@ -44,7 +44,7 @@
   --wapp-viewport-height: 100vh;
   --wapp-motion-fast: 350ms;
   --wapp-motion-normal: 350ms;
-  --wapp-route-duration: 220ms;
+  --wapp-route-duration: var(--wapp-motion-normal);
   --wapp-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --wapp-motion-distance: 0.25rem;
   view-transition-name: none;
@@ -1343,17 +1343,18 @@ textarea::placeholder {
 }
 
 .wapp-route-view {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
   flex-direction: column;
 }
 
-.wapp-shell:not(.wapp-native-route-transitions) .wapp-route-view:not(:has([data-wapp-route-pending], .wapp-settings-content)),
-.wapp-shell:not(.wapp-native-route-transitions) .wapp-settings-content:not(:has([data-wapp-route-pending])) > div,
-.wapp-route-delayed:not(:has([data-wapp-route-pending])) > .wapp-route-view,
-.wapp-settings-content.wapp-route-delayed:not(:has([data-wapp-route-pending])) > div {
-  animation: wapp-fade-in var(--wapp-route-duration) ease-in-out both;
+@media (prefers-reduced-motion: no-preference) {
+  .wapp-route-view,
+  .wapp-auth-screen {
+    animation: wapp-fade-in var(--wapp-route-duration) ease-in-out;
+  }
 }
 
 ::view-transition {
@@ -1365,31 +1366,7 @@ textarea::placeholder {
 }
 
 ::view-transition-old(wapp-main-content) {
-  animation: wapp-view-transition-old var(--wapp-route-duration) ease-in-out both;
-}
-
-::view-transition-new(wapp-main-content) {
-  animation: wapp-view-transition-new var(--wapp-route-duration) ease-in-out both;
-}
-
-@keyframes wapp-view-transition-old {
-  from {
-    opacity: 1;
-  }
-
-  to {
-    opacity: 0;
-  }
-}
-
-@keyframes wapp-view-transition-new {
-  from {
-    opacity: 0;
-  }
-
-  to {
-    opacity: 1;
-  }
+  animation: wapp-fade-out var(--wapp-route-duration) ease-in-out both;
 }
 
 .wapp-motion-enter {

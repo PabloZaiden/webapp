@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import { createPortal } from "react-dom";
 import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/types";
 import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
+import { routeLoadingRef } from "../screen-fade";
 import { isTopmostOverlayElement, useMenuPortal, useOverlayLifecycle } from "../overlay";
 import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, splitQuickActionMenuItems, submitActionMenuForm } from "../action-menu-item";
 import {
@@ -166,7 +167,7 @@ export function EmptyState({ title, description, action }: { title: string; desc
 
 export function LoadingState({ title = "Loading", description, routePending }: { title?: string; description?: string; routePending?: boolean }) {
   return (
-    <div className="wapp-loading-state" role="status" data-wapp-route-pending={routePending || undefined}>
+    <div ref={routePending ? routeLoadingRef : undefined} className="wapp-loading-state" role="status" data-wapp-route-pending={routePending || undefined}>
       <span className="wapp-spinner" aria-hidden="true" />
       <strong>{title}</strong>
       {description ? <span>{description}</span> : null}
