@@ -118,6 +118,11 @@ and keeps its web buttons until the host accepts native presentation. The host
 must notify subscribers when that capability changes; ordinary browsers keep
 the existing shell without installing an adapter.
 
+Use rounded 1.85-unit outlines on a 24-unit grid for action icons. Neutral
+icon slots use the theme accent; destructive actions retain their own color.
+`snapshot.accent` supplies the resolved sidebar accent or primary color from
+the active theme tokens. Without one, hosts use their system tint.
+
 Native controls replace, rather than duplicate, sidebar header actions and
 page overflow actions. This includes the existing brand/Home button: after native
 acceptance the entire sidebar header is omitted, reclaiming its row rather

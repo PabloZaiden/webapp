@@ -23,6 +23,7 @@ export interface NativeToolbarSnapshot {
   version: 1;
   scope: string;
   theme: ThemePreference;
+  accent?: string;
   sidebar: NativeToolbarItem[];
   primary: NativeToolbarItem[];
   menu: NativeToolbarItem[];
@@ -99,6 +100,7 @@ export interface NativeToolbarState {
 }
 
 export function useNativeToolbar(routeKey: string, theme: ThemePreference, actions: {
+  accent?: string;
   sidebar: NativeToolbarAction[];
   primary: NativeToolbarAction[];
   menu: NativeToolbarAction[];
@@ -128,7 +130,7 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   };
   const describe = (items: NativeToolbarAction[]): NativeToolbarItem[] => items.map(({ invoke, ...item }) => item);
   const snapshot: NativeToolbarSnapshot = {
-    version: 1, scope, theme,
+    version: 1, scope, theme, accent: actions.accent,
     sidebar: describe(sidebar), primary: describe(primary),
     menu: describe(partitionActionMenuItems(menu).flat()),
   };

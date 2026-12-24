@@ -193,7 +193,9 @@ function SidebarTreeLevel({ nodes, route, navigate, collapsed, toggleCollapsed, 
         return (
           <div className={`wapp-sidebar-item-wrap ${hasToggleGutter && !backButton ? "has-toggle-gutter" : ""}`} key={node.id} style={sidebarIndentStyle(level, parentKind)}>
             {backButton}
-            {hasChildren ? <button type="button" className="wapp-tree-toggle" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} disabled={searchActive} onClick={toggleNodeCollapsed}>{isCollapsed ? "▶" : "▼"}</button> : null}
+            {hasChildren ? <button type="button" className="wapp-tree-toggle" aria-expanded={!isCollapsed} aria-label={toggleAriaLabel} disabled={searchActive} onClick={toggleNodeCollapsed}>
+              <svg className="wapp-svg" aria-hidden="true" viewBox="0 0 24 24"><path d={isCollapsed ? "M9 5l7 7-7 7" : "M5 9l7 7 7-7"} /></svg>
+            </button> : null}
             {node.swipeActions?.length ? (
               <SwipeActions title={node.title} actions={node.swipeActions} open={openSwipeId === node.id} onOpenChange={(open) => setOpenSwipeId(open ? node.id : null)}>
                 {itemButton}

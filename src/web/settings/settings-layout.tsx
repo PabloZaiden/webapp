@@ -7,7 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
-import { SelectField } from "../components";
+import { CloseIcon, SelectField } from "../components";
 import { useScreenFade } from "../screen-fade";
 import type { SettingsCategory } from "../root-types";
 import {
@@ -372,7 +372,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
                       searchInputRef.current?.focus();
                     }}
                   >
-                    ×
+                    <CloseIcon />
                   </button>
                 ) : null}
               </div>

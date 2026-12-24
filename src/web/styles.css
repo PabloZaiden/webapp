@@ -332,14 +332,13 @@ textarea::placeholder {
   border: 1px solid var(--wapp-border-soft);
   border-radius: 0.5rem;
   background: var(--wapp-surface);
-  color: var(--wapp-muted);
+  color: var(--sidebar-accent, var(--wapp-primary));
   box-shadow: var(--wapp-shadow);
   cursor: pointer;
   transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
 
-.wapp-icon-button:hover,
-.wapp-icon-button.active {
+.wapp-icon-button:hover {
   border-color: var(--wapp-border);
   background: var(--wapp-surface-muted);
   color: var(--wapp-text);
@@ -357,13 +356,8 @@ textarea::placeholder {
   height: 2.25rem;
   border: 0;
   background: transparent;
-  color: var(--wapp-muted);
+  color: var(--sidebar-accent, var(--wapp-primary));
   box-shadow: none;
-}
-
-.wapp-sidebar-top-button:hover,
-.wapp-sidebar-top-button.active {
-  color: var(--wapp-text);
 }
 
 .wapp-sidebar-top-button:focus-visible {
@@ -382,7 +376,7 @@ textarea::placeholder {
   height: 1.25rem;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.85;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -453,7 +447,7 @@ textarea::placeholder {
   position: absolute;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--wapp-muted);
+  color: var(--sidebar-accent, var(--wapp-primary));
   pointer-events: none;
   left: 0.625rem;
   width: 1rem;
@@ -519,7 +513,7 @@ textarea::placeholder {
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--wapp-muted);
+  color: var(--sidebar-accent, var(--wapp-primary));
   cursor: pointer;
   font-size: 1.125rem;
   line-height: 1;
@@ -904,7 +898,10 @@ textarea::placeholder {
   z-index: 1;
   border: 0;
   background: transparent;
-  color: var(--wapp-muted);
+  color: var(--sidebar-accent);
+  display: grid;
+  place-items: center;
+  padding: 0;
   cursor: pointer;
   flex: 0 0 auto;
   align-self: center;
@@ -915,6 +912,15 @@ textarea::placeholder {
   border-radius: 0.5rem;
   font-size: 0.6875rem;
   line-height: 1;
+}
+
+.wapp-tree-toggle .wapp-svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.wapp-tree-toggle:disabled {
+  opacity: 0.5;
 }
 
 .wapp-tree-toggle:hover {
@@ -950,7 +956,7 @@ textarea::placeholder {
 .wapp-sidebar-footer button {
   border: 0;
   background: transparent;
-  color: inherit;
+  color: var(--sidebar-accent);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1066,10 +1072,6 @@ textarea::placeholder {
   width: 1.0625rem;
   height: 1.0625rem;
   flex: none;
-}
-
-.wapp-pin-trigger.filled svg,
-.wapp-pin-choice[aria-pressed="true"] > .wapp-svg {
   color: var(--sidebar-accent);
 }
 
@@ -1141,7 +1143,7 @@ textarea::placeholder {
   flex: none;
   width: 1rem;
   height: 1rem;
-  stroke-width: 1.75;
+  stroke-width: 1.85;
   color: var(--sidebar-accent);
 }
 
@@ -1956,6 +1958,12 @@ textarea::placeholder {
   display: inline-flex;
 }
 
+.wapp-button-tone-neutral:not(.wapp-button-danger) > .wapp-button-content > .wapp-button-icon,
+.wapp-action-menu-quick-item:not(.danger) > .wapp-action-menu-quick-icon,
+.wapp-settings-nav button:not([aria-current="page"]) > .wapp-settings-nav-icon {
+  color: var(--wapp-primary);
+}
+
 .wapp-button-xs {
   min-height: 2rem;
   padding: 0.25rem 0.375rem;
@@ -2085,7 +2093,7 @@ textarea::placeholder {
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: var(--wapp-muted);
+  color: var(--sidebar-accent, var(--wapp-primary));
   box-shadow: none;
   cursor: pointer;
   transition: color 120ms ease;
@@ -2093,7 +2101,6 @@ textarea::placeholder {
 
 .wapp-action-menu-trigger-ghost {
   background: transparent;
-  color: var(--wapp-muted);
   box-shadow: none;
 }
 
@@ -3775,7 +3782,7 @@ select.wapp-input,
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: var(--wapp-muted);
+  color: var(--wapp-primary);
   cursor: pointer;
   font-size: 1.5rem;
   line-height: 1;
@@ -3890,7 +3897,7 @@ select.wapp-input,
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: var(--wapp-muted);
+  color: var(--wapp-primary);
   cursor: pointer;
   font-size: 1.5rem;
   line-height: 1;
