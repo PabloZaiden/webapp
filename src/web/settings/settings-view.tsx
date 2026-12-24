@@ -11,6 +11,7 @@ import { AppearanceSection } from "./appearance-section";
 import {
   buildSettingsSearchItems,
   type SettingsSearchEntry,
+  type SettingsSearchOptions,
 } from "./settings-search";
 
 export type { SettingsAction, SettingsRow, SettingsSection } from "../root-types";
@@ -25,7 +26,7 @@ export interface SettingsViewProps {
   version?: string;
   categories?: readonly SettingsCategoryContent[];
   showAppearance?: boolean;
-  search?: boolean | { placeholder?: string; emptyMessage?: string };
+  search?: boolean | Omit<SettingsSearchOptions, "items">;
   customSections: SettingsSection[];
   route: WebAppRoute;
   navigate(route: WebAppRoute): void;

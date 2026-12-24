@@ -107,6 +107,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
   pendingTargetRef.current = pendingTarget;
 
   const hasSearch = Boolean(search && search.items.length > 0);
+  const useCombobox = search?.keyboardNavigation !== "native";
   const trimmedQuery = query.trim();
   const isSearching = hasSearch && trimmedQuery.length > 0;
   const searchPlaceholder = search?.placeholder ?? "Search settings";
@@ -121,7 +122,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
     [categories],
   );
 
-  const clampedActiveIndex = results.length > 0 ? Math.min(activeIndex, results.length - 1) : -1;
+  const clampedActiveIndex = useCombobox ? Math.min(activeIndex, results.length - 1) : -1;
   const getOptionId = (index: number) => `${searchResultsId}-option-${index}`;
   const activeOptionId = isSearching && clampedActiveIndex >= 0 ? getOptionId(clampedActiveIndex) : undefined;
 
@@ -213,7 +214,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       settled = true;
       cleanup();
       if (element) {
-        highlightAndScroll(element, pendingTarget.clearSearchOnArrival);
+        highlightAndScroll(element, useCombobox && pendingTarget.clearSearchOnArrival);
       } else {
         scrollHost?.scrollTo({ top: 0 });
       }
@@ -271,7 +272,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       cancelAnimationFrame(frameId);
       cleanup();
     };
-  }, [category, pendingTarget]);
+  }, [category, pendingTarget, useCombobox]);
 
   function isNarrowLayout(): boolean {
     if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-wapp-mobile")) {
@@ -318,7 +319,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       handleQueryChange("");
       return;
     }
-    if (!isSearching || results.length === 0) return;
+    if (!useCombobox || !isSearching || results.length === 0) return;
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -350,9 +351,9 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
                 <input
                   id={searchInputId}
                   ref={searchInputRef}
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-expanded={isSearching}
+                  role={useCombobox ? "combobox" : "searchbox"}
+                  aria-autocomplete={useCombobox ? "list" : undefined}
+                  aria-expanded={useCombobox ? isSearching : undefined}
                   aria-controls={isSearching ? searchResultsId : undefined}
                   aria-activedescendant={activeOptionId}
                   value={query}
@@ -382,7 +383,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
             <div
               id={searchResultsId}
               className="wapp-settings-search-results"
-              role={results.length > 0 ? "listbox" : "region"}
+              role={useCombobox && results.length > 0 ? "listbox" : "region"}
               aria-label="Matching settings"
             >
               {results.length > 0 ? results.map((item, index) => {
@@ -393,17 +394,19 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
                   <button
                     key={item.id}
                     id={getOptionId(index)}
-                    ref={(node) => {
+                    ref={!useCombobox ? undefined : (node) => {
                       if (node) resultButtonRefs.current.set(item.id, node);
                       else resultButtonRefs.current.delete(item.id);
                     }}
                     type="button"
-                    role="option"
-                    tabIndex={-1}
-                    aria-selected={isHighlighted}
+                    role={useCombobox ? "option" : undefined}
+                    tabIndex={useCombobox ? -1 : undefined}
+                    aria-selected={useCombobox ? isHighlighted : undefined}
                     className={`wapp-settings-search-result${isHighlighted ? " active" : ""}`}
                     aria-current={isSelected ? "location" : undefined}
-                    onMouseEnter={() => setActiveIndex(index)}
+                    onPointerEnter={useCombobox ? (event) => {
+                      if (event.pointerType === "mouse") setActiveIndex(index);
+                    } : undefined}
                     onClick={() => handleSearchResultSelect(item)}
                   >
                     <span className="wapp-settings-search-result-title">{item.title}</span>

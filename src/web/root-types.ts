@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ActionMenuItem, SidebarAction, SidebarBuildContext, SidebarNode, SidebarNodeSnapshot, SidebarPinProvider, WebAppRoute } from "./sidebar/types";
 import type { ButtonVariant } from "./components";
-import type { SettingsSearchEntry } from "./settings/settings-search";
+import type { SettingsSearchEntry, SettingsSearchOptions } from "./settings/settings-search";
 
 export type SettingsAction = {
   id: string;
@@ -106,7 +106,7 @@ export interface WebAppRootProps {
   onRouteChange?: (route: WebAppRoute) => void;
   settings?: {
     sections?: SettingsSection[];
-    search?: boolean | { placeholder?: string; emptyMessage?: string };
+    search?: boolean | Omit<SettingsSearchOptions, "items">;
   };
   version?: string;
   theme?: import("./theme").WebAppThemeAdapter;
