@@ -3,7 +3,7 @@ import { AppShell } from "./app-shell";
 import { getWebAppClientVersion } from "./api-client";
 import { Button, EmptyState, ErrorState, Panel } from "./components";
 import { useMobileBreakpoint, useMobileSidebarSwipe, useMobileViewportHeight } from "./mobile-hooks";
-import { routeMatches, routeToHash, supportsViewTransitions, useRoute } from "./routing";
+import { routeMatches, routeToHash, useRoute } from "./routing";
 import { flattenSidebarItems, useSidebarCollapsedState, useSidebarDesktopCollapsedState, useSidebarPins } from "./sidebar-state";
 import { useSidebarNavigation } from "./sidebar/navigation";
 import { SettingsView } from "./settings/settings-view";
@@ -14,7 +14,6 @@ import { ThemeProvider } from "./theme";
 import { AppearanceProvider } from "./appearance";
 import { UnsavedChangesProvider } from "./unsaved-changes";
 import { setLogLevel } from "./logger";
-import { useReducedMotion } from "./motion";
 import { refreshWebAppRuntime, useWebAppRuntime, type WebAppRuntimeSnapshot } from "./runtime";
 
 export { replaceHashRoute, replaceWebAppRoute, routeToHash } from "./routing";
@@ -90,11 +89,9 @@ function WebAppRootContent({
   controllerRef: ForwardedRef<WebAppRootController>;
 }) {
   const isMobile = useMobileBreakpoint();
-  const reducedMotion = useReducedMotion();
   useMobileViewportHeight(isMobile);
   const routeTransitionScopeRef = useRef<HTMLDivElement>(null);
   const { route, navigate } = useRoute(homeRoute, routeTransitionScopeRef);
-  const nativeRouteTransitions = supportsViewTransitions() && !reducedMotion;
   const sidebarSearchEnabled = sidebar.search !== false;
   const [search, setSearch] = useState("");
   const sidebarSearchId = useId();
@@ -329,7 +326,6 @@ function WebAppRootContent({
         headerTitle={headerTitle}
         headerActionLabel={headerActionLabel}
         routeKey={routeToHash(route)}
-        nativeRouteTransitions={nativeRouteTransitions}
         routeTransitionScopeRef={routeTransitionScopeRef}
         view={view}
       />

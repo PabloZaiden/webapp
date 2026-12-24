@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { canFadeScreen } from "./screen-fade";
 import type { WebAppRoute } from "./sidebar/types";
 
-type ViewTransitionStarter = (updateCallback: () => void | Promise<void>) => ViewTransition;
 type ViewTransitionScopeRef = { readonly current: HTMLElement | null };
 export const ROUTE_CHANGE_REQUEST = "wapp:route-change-request";
 let approvedHash: string | undefined;
@@ -16,10 +16,6 @@ function requestRouteChange(hash: string, onCommit?: () => void): boolean {
 export function routeMatches(left: WebAppRoute | undefined, right: WebAppRoute): boolean {
   return left?.view === right.view && Object.entries(left).every(([key, value]) => right[key] === value);
 }
-
-type ViewTransitionElement = HTMLElement & {
-  startViewTransition?: ViewTransitionStarter;
-};
 
 export function routeToHash(route: WebAppRoute): string {
   const params = new URLSearchParams();
@@ -72,44 +68,6 @@ export function supportsViewTransitions(): boolean {
     && typeof document.startViewTransition === "function";
 }
 
-export function supportsElementViewTransitions(): boolean {
-  if (typeof document === "undefined" || typeof Element === "undefined") {
-    return false;
-  }
-  const prototype = Element.prototype as ViewTransitionElement;
-  return typeof prototype.startViewTransition === "function";
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window !== "undefined"
-    && typeof window.matchMedia === "function"
-    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-// Keep a fast fetch out of the incoming snapshot, but never hold a slow
-// destination behind an unresponsive snapshot instead of its loading UI.
-const MAX_SNAPSHOT_HOLD_MS = 180;
-
-function waitForRouteContent(scope: HTMLElement, signal: AbortSignal, skip: () => void): Promise<void> | undefined {
-  const pending = () => scope.querySelector("[data-wapp-route-pending]");
-  if (signal.aborted || !pending()) return;
-  return new Promise<void>((resolve) => {
-    const observer = new MutationObserver(() => { if (!pending()) finish(); });
-    const deadline = window.setTimeout(() => {
-      skip();
-      finish();
-    }, MAX_SNAPSHOT_HOLD_MS);
-    function finish() {
-      observer.disconnect();
-      window.clearTimeout(deadline);
-      signal.removeEventListener("abort", finish);
-      resolve();
-    }
-    observer.observe(scope, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-wapp-route-pending"] });
-    signal.addEventListener("abort", finish, { once: true });
-  });
-}
-
 function parseRoute(defaultRoute: WebAppRoute): WebAppRoute {
   const hash = window.location.hash.replace(/^#\/?/, "");
   if (!hash) {
@@ -133,36 +91,24 @@ export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTra
       currentView.current = nextRoute.view;
       setRoute(nextRoute);
     };
-    if (!scope || document.hidden || prefersReducedMotion() || !supportsViewTransitions()) {
-      commit();
-      return;
-    }
-
-    scope.classList.remove("wapp-route-delayed");
-    const panel = categoryChange && scope.querySelector<HTMLElement>(".wapp-settings-content");
-    if (panel) {
-      // WebKit can leave a tall panel clipped after snapshotting it inside
-      // the Settings scroller. Fade the keyed live content instead.
-      panel.classList.add("wapp-route-delayed");
+    // A document snapshot would paint over the closing mobile drawer.
+    if (!scope || categoryChange || scope.closest(".sidebar-open") || !canFadeScreen() || !supportsViewTransitions()) {
       commit();
       return;
     }
 
     const controller = new AbortController();
     activeTransition.current = controller;
-    const update = () => {
+    // Capture only the outgoing surface. Keep the destination live, including
+    // loading and any data that arrives while the old surface is fading.
+    scope.style.viewTransitionName = "wapp-main-content";
+    const transition = document.startViewTransition(() => {
       // A skipped transition can still invoke its update callback.
       if (controller.signal.aborted) return;
+      scope.style.removeProperty("view-transition-name");
       flushSync(commit);
-      return waitForRouteContent(scope, controller.signal, () => {
-        transition.skipTransition();
-        scope.classList.add("wapp-route-delayed");
-      });
-    };
-    scope.style.viewTransitionName = "wapp-main-content";
-    const start = (scope as ViewTransitionElement).startViewTransition;
-    const transition = start ? start.call(scope, update) : document.startViewTransition(update);
-    // Skipping a slow or superseded snapshot rejects ready even when finished resolves.
+    });
+    // Skipping a superseded snapshot rejects ready even when finished resolves.
     void transition.ready.catch((error: unknown) => {
       if (!(error instanceof DOMException && error.name === "AbortError")) throw error;
     });

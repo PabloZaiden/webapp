@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { SelectField } from "../components";
+import { useScreenFade } from "../screen-fade";
 import type { SettingsCategory } from "../root-types";
 import {
   filterSettingsSearchItems,
@@ -89,7 +90,7 @@ function focusSettingElement(element: HTMLElement): void {
 export function SettingsLayout({ categories, category, onCategoryChange, search, children }: SettingsLayoutProps) {
   const outerContainer = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const contentRef = useScreenFade(category);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const resultButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const highlightedElementRef = useRef<HTMLElement | null>(null);

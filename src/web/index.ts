@@ -20,6 +20,7 @@ export { useHeaderActions } from "./header-actions";
 export type { HeaderActionSet, HeaderPrimaryAction } from "./root-types";
 export * from "./render";
 export * from "./motion";
+export { useScreenFade } from "./screen-fade";
 export { supportsViewTransitions } from "./routing";
 export * from "./api-client";
 export { initializeWebAppClient, getWebAppClientBootstrap } from "./client-bootstrap";

@@ -1,7 +1,8 @@
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Fragment, memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/types";
-import { AnimatedList, MOTION_FAST_MS, usePresence } from "../motion";
+import { AnimatedList, MOTION_FAST_MS, MOTION_NORMAL_MS, usePresence } from "../motion";
+import { routeLoadingRef } from "../screen-fade";
 import { isTopmostOverlayElement, useMenuPortal, useOverlayLifecycle } from "../overlay";
 import { getActionMenuSectionLabel, isDestructiveActionMenuItem, partitionActionMenuItems, splitQuickActionMenuItems, submitActionMenuForm } from "../action-menu-item";
 import {
@@ -166,7 +167,7 @@ export function EmptyState({ title, description, action }: { title: string; desc
 
 export function LoadingState({ title = "Loading", description, routePending }: { title?: string; description?: string; routePending?: boolean }) {
   return (
-    <div className="wapp-loading-state" role="status" data-wapp-route-pending={routePending || undefined}>
+    <div ref={routePending ? routeLoadingRef : undefined} className="wapp-loading-state" role="status" data-wapp-route-pending={routePending || undefined}>
       <span className="wapp-spinner" aria-hidden="true" />
       <strong>{title}</strong>
       {description ? <span>{description}</span> : null}
@@ -690,6 +691,11 @@ export interface ModalProps {
   className?: string;
 }
 
+// Closing often clears the selected record. Fade the last open content, not its empty replacement.
+const DialogContents = memo(function DialogContents({ children }: { open: boolean; children: ReactNode }) {
+  return <>{children}</>;
+}, (_, next) => !next.open);
+
 export function Modal({
   isOpen,
   onClose,
@@ -707,6 +713,7 @@ export function Modal({
   const layerRef = useRef<HTMLDivElement>(null);
   const overlay = useOverlayLifecycle({
     open: isOpen,
+    duration: MOTION_NORMAL_MS,
     surfaceRef: modalRef,
     layerRef,
     onEscape: onClose,
@@ -729,7 +736,8 @@ export function Modal({
   return createPortal(
     <div
       ref={layerRef}
-      className={`wapp-modal-layer wapp-motion-${overlay.state}`}
+      className="wapp-modal-layer"
+      data-closing={!isOpen || undefined}
       aria-hidden={isOpen ? undefined : true}
       style={overlay.zIndex === undefined ? undefined : { zIndex: overlay.zIndex }}
     >
@@ -742,31 +750,34 @@ export function Modal({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`wapp-modal wapp-modal-${size} wapp-motion-${overlay.state} ${className}`}
+        className={`wapp-modal wapp-modal-${size} ${className}`}
+        inert={!isOpen}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
       >
-        <div className="wapp-modal-header">
-          <div className="wapp-modal-title-block">
-            <h2 id={titleId}>{title}</h2>
-            {description ? <p id={descriptionId}>{description}</p> : null}
+        <DialogContents open={isOpen}>
+          <div className="wapp-modal-header">
+            <div className="wapp-modal-title-block">
+              <h2 id={titleId}>{title}</h2>
+              {description ? <p id={descriptionId}>{description}</p> : null}
+            </div>
+            {showCloseButton ? (
+              <button type="button" className="wapp-modal-close" aria-label="Close" onClick={onClose}>
+                ×
+              </button>
+            ) : null}
           </div>
-          {showCloseButton ? (
-            <button type="button" className="wapp-modal-close" aria-label="Close" onClick={onClose}>
-              ×
-            </button>
+          <div className="wapp-modal-body">
+            {children}
+          </div>
+          {footer ? (
+            <div className="wapp-modal-footer" data-dialog-actions>
+              {footer}
+            </div>
           ) : null}
-        </div>
-        <div className="wapp-modal-body">
-          {children}
-        </div>
-        {footer ? (
-          <div className="wapp-modal-footer" data-dialog-actions>
-            {footer}
-          </div>
-        ) : null}
+        </DialogContents>
       </div>
     </div>,
     document.body,
@@ -886,6 +897,7 @@ export function ConfirmDialog({
   const titleId = useId();
   const overlay = useOverlayLifecycle({
     open,
+    duration: MOTION_NORMAL_MS,
     surfaceRef: dialogRef,
     layerRef,
     onEscape: loading ? undefined : onCancel,
@@ -901,7 +913,8 @@ export function ConfirmDialog({
   return createPortal(
     <div
       ref={layerRef}
-      className={`wapp-dialog-layer wapp-motion-${overlay.state}`}
+      className="wapp-dialog-layer"
+      data-closing={!open || undefined}
       role="presentation"
       aria-hidden={open ? undefined : true}
       style={overlay.zIndex === undefined ? undefined : { zIndex: overlay.zIndex }}
@@ -915,26 +928,27 @@ export function ConfirmDialog({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className={`wapp-dialog wapp-motion-${overlay.state}`}
+        className="wapp-dialog"
+        inert={!open}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className="wapp-dialog-title">
-          <div>
-            <h2 id={titleId}>{title}</h2>
+        <DialogContents open={open}>
+          <div className="wapp-dialog-title">
+            <div>
+              <h2 id={titleId}>{title}</h2>
+            </div>
+            <button type="button" className="wapp-dialog-close" aria-label="Close dialog" onClick={onCancel} disabled={loading}>×</button>
           </div>
-          <button type="button" className="wapp-dialog-close" aria-label="Close dialog" onClick={onCancel} disabled={loading}>×</button>
-        </div>
-        <div className="wapp-dialog-body">
-          <p>{message}</p>
-        </div>
-        <div className="wapp-dialog-actions" data-dialog-actions>
-          <>
-          <Button type="button" variant="ghost" disabled={loading} onClick={onCancel}>Cancel</Button>
-          <Button type="button" variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
-          </>
-        </div>
+          <div className="wapp-dialog-body">
+            <p>{message}</p>
+          </div>
+          <div className="wapp-dialog-actions" data-dialog-actions>
+            <Button type="button" variant="ghost" disabled={loading} onClick={onCancel}>Cancel</Button>
+            <Button type="button" variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
+          </div>
+        </DialogContents>
       </div>
     </div>,
     document.body,
