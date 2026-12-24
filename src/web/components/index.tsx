@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { Fragment, memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type HTMLAttributes, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { createPortal } from "react-dom";
 import type { ActionMenuItem, BadgeAppearance, BadgeVariant } from "../sidebar/types";
 import { AnimatedList, MOTION_FAST_MS, MOTION_NORMAL_MS, usePresence } from "../motion";
@@ -691,6 +691,11 @@ export interface ModalProps {
   className?: string;
 }
 
+// Closing often clears the selected record. Fade the last open content, not its empty replacement.
+const DialogContents = memo(function DialogContents({ children }: { open: boolean; children: ReactNode }) {
+  return <>{children}</>;
+}, (_, next) => !next.open);
+
 export function Modal({
   isOpen,
   onClose,
@@ -752,25 +757,27 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
       >
-        <div className="wapp-modal-header">
-          <div className="wapp-modal-title-block">
-            <h2 id={titleId}>{title}</h2>
-            {description ? <p id={descriptionId}>{description}</p> : null}
+        <DialogContents open={isOpen}>
+          <div className="wapp-modal-header">
+            <div className="wapp-modal-title-block">
+              <h2 id={titleId}>{title}</h2>
+              {description ? <p id={descriptionId}>{description}</p> : null}
+            </div>
+            {showCloseButton ? (
+              <button type="button" className="wapp-modal-close" aria-label="Close" onClick={onClose}>
+                ×
+              </button>
+            ) : null}
           </div>
-          {showCloseButton ? (
-            <button type="button" className="wapp-modal-close" aria-label="Close" onClick={onClose}>
-              ×
-            </button>
+          <div className="wapp-modal-body">
+            {children}
+          </div>
+          {footer ? (
+            <div className="wapp-modal-footer" data-dialog-actions>
+              {footer}
+            </div>
           ) : null}
-        </div>
-        <div className="wapp-modal-body">
-          {children}
-        </div>
-        {footer ? (
-          <div className="wapp-modal-footer" data-dialog-actions>
-            {footer}
-          </div>
-        ) : null}
+        </DialogContents>
       </div>
     </div>,
     document.body,
@@ -927,21 +934,21 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <div className="wapp-dialog-title">
-          <div>
-            <h2 id={titleId}>{title}</h2>
+        <DialogContents open={open}>
+          <div className="wapp-dialog-title">
+            <div>
+              <h2 id={titleId}>{title}</h2>
+            </div>
+            <button type="button" className="wapp-dialog-close" aria-label="Close dialog" onClick={onCancel} disabled={loading}>×</button>
           </div>
-          <button type="button" className="wapp-dialog-close" aria-label="Close dialog" onClick={onCancel} disabled={loading}>×</button>
-        </div>
-        <div className="wapp-dialog-body">
-          <p>{message}</p>
-        </div>
-        <div className="wapp-dialog-actions" data-dialog-actions>
-          <>
-          <Button type="button" variant="ghost" disabled={loading} onClick={onCancel}>Cancel</Button>
-          <Button type="button" variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
-          </>
-        </div>
+          <div className="wapp-dialog-body">
+            <p>{message}</p>
+          </div>
+          <div className="wapp-dialog-actions" data-dialog-actions>
+            <Button type="button" variant="ghost" disabled={loading} onClick={onCancel}>Cancel</Button>
+            <Button type="button" variant={danger ? "danger" : "primary"} loading={loading} onClick={onConfirm}>{confirmLabel}</Button>
+          </div>
+        </DialogContents>
       </div>
     </div>,
     document.body,
