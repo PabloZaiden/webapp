@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import type { Root } from "react-dom/client";
 import { ToastProvider } from "./toast";
 
@@ -28,7 +28,32 @@ function roots(): WeakMap<Element, WebAppRootEntry> {
   return globalThis.__pablozaidenWebAppRoots;
 }
 
+// A touchscreen can synthesize sticky :hover even when a mouse is also connected.
+function trackPointer(event: PointerEvent) {
+  const pen = event.pointerType === "pen";
+  if (!pen && event.pointerType !== "touch" && event.pointerType !== "mouse") return;
+  document.documentElement.toggleAttribute("data-wapp-touch", event.pointerType === "touch" || (pen && event.buttons !== 0));
+}
+
+let mountedRuntimes = 0;
+
+function trackHoverInput() {
+  if (++mountedRuntimes === 1) {
+    document.documentElement.toggleAttribute("data-wapp-touch", window.matchMedia("(hover: none)").matches);
+    document.addEventListener("pointerdown", trackPointer, true);
+    document.addEventListener("pointermove", trackPointer, true);
+  }
+  return () => {
+    if (--mountedRuntimes === 0) {
+      document.removeEventListener("pointerdown", trackPointer, true);
+      document.removeEventListener("pointermove", trackPointer, true);
+      document.documentElement.removeAttribute("data-wapp-touch");
+    }
+  };
+}
+
 function WebAppRuntime({ element }: { element: ReactNode }) {
+  useLayoutEffect(trackHoverInput, []);
   return <ToastProvider>{element}</ToastProvider>;
 }
 

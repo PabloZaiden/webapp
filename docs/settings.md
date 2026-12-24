@@ -41,6 +41,10 @@ mounting inactive categories, and set `settingId` on `FormSection` or
 `SettingsFieldRow` (or `data-wapp-setting-id` on custom controls) to scroll and
 temporarily highlight the chosen control.
 
+Set `search.keyboardNavigation` to `"native"` to keep results as ordinary
+buttons in the Tab order without preselecting a match or handling arrow keys.
+The default combobox uses arrows and Enter to choose a result.
+
 ## Persistence
 
 All UI preferences default to memory: theme, sidebar pins/collapse and

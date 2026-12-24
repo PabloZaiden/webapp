@@ -24,6 +24,7 @@ export type SettingsSearchOptions = {
   items: readonly SettingsSearchItem[];
   placeholder?: string;
   emptyMessage?: string;
+  keyboardNavigation?: "combobox" | "native";
 };
 
 export type SearchableSettingsCategory = SettingsCategory & {

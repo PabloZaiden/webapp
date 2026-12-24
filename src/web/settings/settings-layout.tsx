@@ -12,7 +12,6 @@ import { useScreenFade } from "../screen-fade";
 import type { SettingsCategory } from "../root-types";
 import {
   filterSettingsSearchItems,
-  type SettingsSearchItem,
   type SettingsSearchOptions,
 } from "./settings-search";
 
@@ -29,6 +28,7 @@ type PendingSettingTarget = {
   targetId?: string;
   fallbackTargetId?: string;
   clearSearchOnArrival: boolean;
+  focusOnArrival: boolean;
   nonce: number;
 };
 
@@ -107,6 +107,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
   pendingTargetRef.current = pendingTarget;
 
   const hasSearch = Boolean(search && search.items.length > 0);
+  const useCombobox = search?.keyboardNavigation !== "native";
   const trimmedQuery = query.trim();
   const isSearching = hasSearch && trimmedQuery.length > 0;
   const searchPlaceholder = search?.placeholder ?? "Search settings";
@@ -121,7 +122,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
     [categories],
   );
 
-  const clampedActiveIndex = results.length > 0 ? Math.min(activeIndex, results.length - 1) : -1;
+  const clampedActiveIndex = useCombobox ? Math.min(activeIndex, results.length - 1) : -1;
   const getOptionId = (index: number) => `${searchResultsId}-option-${index}`;
   const activeOptionId = isSearching && clampedActiveIndex >= 0 ? getOptionId(clampedActiveIndex) : undefined;
 
@@ -175,17 +176,13 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       return;
     }
 
-    if (pendingTarget.clearSearchOnArrival) {
+    if (pendingTarget.clearSearchOnArrival && isSearching) {
       setQuery("");
       setSelectedResultId(null);
+      return;
     }
 
     const { targetId, fallbackTargetId } = pendingTarget;
-    if (!targetId && !fallbackTargetId) {
-      container.current?.scrollTo({ top: 0 });
-      setPendingTarget(null);
-      return;
-    }
 
     let settled = false;
     let observer: MutationObserver | null = null;
@@ -213,9 +210,12 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       settled = true;
       cleanup();
       if (element) {
-        highlightAndScroll(element, pendingTarget.clearSearchOnArrival);
+        highlightAndScroll(element, pendingTarget.focusOnArrival);
       } else {
         scrollHost?.scrollTo({ top: 0 });
+        if (pendingTarget.focusOnArrival) {
+          scrollHost?.querySelector<HTMLSelectElement>(".wapp-settings-category-select select")?.focus({ preventScroll: true });
+        }
       }
       setPendingTarget((current) => (current?.nonce === pendingTarget.nonce ? null : current));
     };
@@ -271,7 +271,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       cancelAnimationFrame(frameId);
       cleanup();
     };
-  }, [category, pendingTarget]);
+  }, [category, pendingTarget, isSearching]);
 
   function isNarrowLayout(): boolean {
     if (typeof document !== "undefined" && document.documentElement.hasAttribute("data-wapp-mobile")) {
@@ -287,15 +287,19 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
     onCategoryChange(nextCategory);
   }
 
-  function handleSearchResultSelect(item: SettingsSearchItem): void {
+  function handleSearchResultSelect(index: number, keyboard: boolean): void {
+    const item = results[index];
+    if (!item) return;
     const narrow = isNarrowLayout();
     const nonce = ++targetNonceRef.current;
+    if (useCombobox) setActiveIndex(index);
     setSelectedResultId(narrow ? null : item.id);
     setPendingTarget({
       categoryId: item.categoryId,
       targetId: item.targetId,
       fallbackTargetId: item.fallbackTargetId,
       clearSearchOnArrival: narrow,
+      focusOnArrival: narrow && (useCombobox || keyboard),
       nonce,
     });
     if (item.categoryId !== category) {
@@ -304,6 +308,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
   }
 
   function handleQueryChange(nextQuery: string): void {
+    setPendingTarget(null);
     setQuery(nextQuery);
     setActiveIndex(0);
     if (!nextQuery.trim()) {
@@ -318,7 +323,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       handleQueryChange("");
       return;
     }
-    if (!isSearching || results.length === 0) return;
+    if (!useCombobox || !isSearching || results.length === 0) return;
 
     if (event.key === "ArrowDown") {
       event.preventDefault();
@@ -334,8 +339,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       if (item) resultButtonRefs.current.get(item.id)?.scrollIntoView({ block: "nearest" });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      const selected = results[Math.max(clampedActiveIndex, 0)];
-      if (selected) handleSearchResultSelect(selected);
+      handleSearchResultSelect(clampedActiveIndex, true);
     }
   }
 
@@ -350,9 +354,9 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
                 <input
                   id={searchInputId}
                   ref={searchInputRef}
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-expanded={isSearching}
+                  role={useCombobox ? "combobox" : "searchbox"}
+                  aria-autocomplete={useCombobox ? "list" : undefined}
+                  aria-expanded={useCombobox ? isSearching : undefined}
                   aria-controls={isSearching ? searchResultsId : undefined}
                   aria-activedescendant={activeOptionId}
                   value={query}
@@ -382,7 +386,7 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
             <div
               id={searchResultsId}
               className="wapp-settings-search-results"
-              role={results.length > 0 ? "listbox" : "region"}
+              role={useCombobox && results.length > 0 ? "listbox" : "region"}
               aria-label="Matching settings"
             >
               {results.length > 0 ? results.map((item, index) => {
@@ -393,18 +397,17 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
                   <button
                     key={item.id}
                     id={getOptionId(index)}
-                    ref={(node) => {
+                    ref={!useCombobox ? undefined : (node) => {
                       if (node) resultButtonRefs.current.set(item.id, node);
                       else resultButtonRefs.current.delete(item.id);
                     }}
                     type="button"
-                    role="option"
-                    tabIndex={-1}
-                    aria-selected={isHighlighted}
+                    role={useCombobox ? "option" : undefined}
+                    tabIndex={useCombobox ? -1 : undefined}
+                    aria-selected={useCombobox ? isHighlighted : undefined}
                     className={`wapp-settings-search-result${isHighlighted ? " active" : ""}`}
                     aria-current={isSelected ? "location" : undefined}
-                    onMouseEnter={() => setActiveIndex(index)}
-                    onClick={() => handleSearchResultSelect(item)}
+                    onClick={(event) => handleSearchResultSelect(index, event.detail === 0)}
                   >
                     <span className="wapp-settings-search-result-title">{item.title}</span>
                     {subtitle ? <small className="wapp-settings-search-result-subtitle">{subtitle}</small> : null}

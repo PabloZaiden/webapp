@@ -262,7 +262,7 @@ textarea::placeholder {
   transition: color 120ms ease;
 }
 
-.wapp-brand:hover {
+:where(:root:not([data-wapp-touch])) .wapp-brand:hover {
   color: var(--wapp-text);
 }
 
@@ -284,7 +284,7 @@ textarea::placeholder {
   transition: border-color 120ms ease, background 120ms ease;
 }
 
-.wapp-brand-with-icon:hover {
+:where(:root:not([data-wapp-touch])) .wapp-brand-with-icon:hover {
   border-color: var(--wapp-border);
   background: var(--wapp-surface-muted);
 }
@@ -338,7 +338,7 @@ textarea::placeholder {
   transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
 }
 
-.wapp-icon-button:hover {
+:where(:root:not([data-wapp-touch])) .wapp-icon-button:hover {
   border-color: var(--wapp-border);
   background: var(--wapp-surface-muted);
   color: var(--wapp-text);
@@ -519,7 +519,7 @@ textarea::placeholder {
   line-height: 1;
 }
 
-.wapp-search-clear:hover,
+:where(:root:not([data-wapp-touch])) .wapp-search-clear:hover,
 .wapp-search-clear:focus-visible {
   background: color-mix(in srgb, var(--wapp-muted), transparent 88%);
   color: var(--wapp-text);
@@ -582,7 +582,7 @@ textarea::placeholder {
   transition: background 120ms ease, color 120ms ease;
 }
 
-.wapp-sidebar-section-title button[aria-expanded]:hover {
+:where(:root:not([data-wapp-touch])) .wapp-sidebar-section-title button[aria-expanded]:hover {
   background: var(--wapp-sidebar-section-hover-bg);
   color: var(--wapp-text);
 }
@@ -674,7 +674,7 @@ textarea::placeholder {
   color: var(--wapp-toast-success);
 }
 
-.wapp-sidebar-action:hover,
+:where(:root:not([data-wapp-touch])) .wapp-sidebar-action:hover,
 .wapp-sidebar-action.active {
   background: color-mix(in srgb, var(--wapp-muted), transparent 88%);
   color: var(--wapp-text);
@@ -753,7 +753,7 @@ textarea::placeholder {
   cursor: pointer;
 }
 
-.wapp-sidebar-swipe-action:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-sidebar-swipe-action:hover:not(:disabled) {
   background: var(--wapp-surface-pill);
 }
 
@@ -795,11 +795,11 @@ textarea::placeholder {
   text-align: left;
 }
 
-.wapp-sidebar-item:hover {
+:where(:root:not([data-wapp-touch])) .wapp-sidebar-item:hover {
   background: var(--wapp-sidebar-hover-bg);
 }
 
-:root.dark .wapp-sidebar-item:hover {
+:root.dark:where(:not([data-wapp-touch])) .wapp-sidebar-item:hover {
   background: var(--wapp-sidebar-hover-bg);
   color: var(--wapp-sidebar-text);
 }
@@ -923,12 +923,12 @@ textarea::placeholder {
   opacity: 0.5;
 }
 
-.wapp-tree-toggle:hover {
+:where(:root:not([data-wapp-touch])) .wapp-tree-toggle:hover {
   background: #f3f4f6;
   color: var(--wapp-text);
 }
 
-:root.dark .wapp-tree-toggle:hover {
+:root.dark:where(:not([data-wapp-touch])) .wapp-tree-toggle:hover {
   background: rgb(38 38 38 / 0.8);
   color: var(--wapp-text);
 }
@@ -1254,17 +1254,10 @@ textarea::placeholder {
   cursor: default;
 }
 
-@media (hover: hover) {
-  .has-shortcuts > .wapp-search:not(:focus-within) input:placeholder-shown:hover,
-  .wapp-pin-shelf button:hover:not(:disabled) {
-    background: var(--wapp-sidebar-active-bg);
-    color: var(--wapp-sidebar-active-text);
-  }
-}
-
-:is(.wapp-sidebar-dock, .wapp-explore-list) button:hover:not(:disabled),
-:is(.wapp-sidebar-dock, .wapp-pin-shelf, .wapp-explore-list) button:is([aria-expanded="true"], [aria-current="page"]),
-.wapp-sidebar-back:hover {
+:where(:root:not([data-wapp-touch])) .has-shortcuts > .wapp-search:not(:focus-within) input:placeholder-shown:hover,
+:where(:root:not([data-wapp-touch])) :is(.wapp-sidebar-dock, .wapp-pin-shelf, .wapp-explore-list) button:hover:not(:disabled),
+:where(:root:not([data-wapp-touch])) .wapp-sidebar-back:hover,
+:is(.wapp-sidebar-dock, .wapp-pin-shelf, .wapp-explore-list) button:is([aria-expanded="true"], [aria-current="page"]) {
   background: var(--wapp-sidebar-active-bg);
   color: var(--wapp-sidebar-active-text);
 }
@@ -1794,8 +1787,8 @@ textarea::placeholder {
   overflow-wrap: anywhere;
 }
 
-.wapp-data-list-row-card.interactive:hover,
-.wapp-data-list-cards .wapp-data-list-row.interactive:hover {
+:where(:root:not([data-wapp-touch])) .wapp-data-list-row-card.interactive:hover,
+:where(:root:not([data-wapp-touch])) .wapp-data-list-cards .wapp-data-list-row.interactive:hover {
   background: var(--wapp-surface-pill);
 }
 
@@ -1812,7 +1805,7 @@ textarea::placeholder {
   cursor: pointer;
 }
 
-.wapp-data-list-row.interactive:hover {
+:where(:root:not([data-wapp-touch])) .wapp-data-list-row.interactive:hover {
   background: color-mix(in srgb, var(--wapp-muted), transparent 94%);
 }
 
@@ -2006,11 +1999,11 @@ textarea::placeholder {
   }
 }
 
-.wapp-button:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--wapp-muted), transparent 92%);
 }
 
-.wapp-button:not(.wapp-button-danger):not(.wapp-button-tone-danger):hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-button:not(.wapp-button-danger):not(.wapp-button-tone-danger):hover:not(:disabled) {
   color: var(--wapp-text);
 }
 
@@ -2048,7 +2041,7 @@ textarea::placeholder {
   pointer-events: none;
 }
 
-.wapp-button-primary:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-button-primary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--wapp-muted), transparent 88%);
 }
 
@@ -2058,11 +2051,11 @@ textarea::placeholder {
   color: white;
 }
 
-.wapp-button-danger:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-button-danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--wapp-danger-bg), white 10%);
 }
 
-.wapp-button-ghost:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-button-ghost:hover:not(:disabled) {
   background: color-mix(in srgb, var(--wapp-muted), transparent 88%);
   border-color: transparent;
 }
@@ -2075,7 +2068,7 @@ textarea::placeholder {
   text-underline-offset: 0.2em;
 }
 
-.wapp-button-link:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-button-link:hover:not(:disabled) {
   background: transparent;
   border-color: transparent;
 }
@@ -2110,7 +2103,7 @@ textarea::placeholder {
   border-radius: 0.375rem;
 }
 
-.wapp-action-menu-trigger:hover:not(:disabled),
+:where(:root:not([data-wapp-touch])) .wapp-action-menu-trigger:hover:not(:disabled),
 .wapp-action-menu-trigger[aria-expanded="true"] {
   background: transparent;
   color: var(--wapp-text);
@@ -2242,11 +2235,11 @@ textarea::placeholder {
   color: #f3f4f6;
 }
 
-.wapp-action-menu-quick-item:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-action-menu-quick-item:hover:not(:disabled) {
   background: #f3f4f6;
 }
 
-:root.dark .wapp-action-menu-quick-item:hover:not(:disabled) {
+:root.dark:where(:not([data-wapp-touch])) .wapp-action-menu-quick-item:hover:not(:disabled) {
   background: #292929;
 }
 
@@ -2255,11 +2248,11 @@ textarea::placeholder {
   color: var(--wapp-danger);
 }
 
-.wapp-action-menu-quick-item.danger:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-action-menu-quick-item.danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--wapp-danger-bg), transparent 88%);
 }
 
-:root.dark .wapp-action-menu-quick-item.danger:hover:not(:disabled) {
+:root.dark:where(:not([data-wapp-touch])) .wapp-action-menu-quick-item.danger:hover:not(:disabled) {
   background: rgb(127 29 29 / 0.35);
 }
 
@@ -2325,7 +2318,7 @@ textarea::placeholder {
   transition: background 120ms ease, color 120ms ease;
 }
 
-.wapp-action-menu-item:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-action-menu-item:hover:not(:disabled) {
   background: #f3f4f6;
 }
 
@@ -2333,7 +2326,7 @@ textarea::placeholder {
   color: #f3f4f6;
 }
 
-:root.dark .wapp-action-menu-item:hover:not(:disabled) {
+:root.dark:where(:not([data-wapp-touch])) .wapp-action-menu-item:hover:not(:disabled) {
   background: #292929;
 }
 
@@ -2345,11 +2338,11 @@ textarea::placeholder {
   color: var(--wapp-danger);
 }
 
-.wapp-action-menu-item.danger:hover:not(:disabled) {
+:where(:root:not([data-wapp-touch])) .wapp-action-menu-item.danger:hover:not(:disabled) {
   background: color-mix(in srgb, var(--wapp-danger-bg), transparent 88%);
 }
 
-:root.dark .wapp-action-menu-item.danger:hover:not(:disabled) {
+:root.dark:where(:not([data-wapp-touch])) .wapp-action-menu-item.danger:hover:not(:disabled) {
   background: rgb(127 29 29 / 0.35);
 }
 
@@ -2787,7 +2780,7 @@ textarea::placeholder {
   flex: none;
 }
 
-.wapp-settings-nav button:hover {
+:where(:root:not([data-wapp-touch])) .wapp-settings-nav button:hover {
   color: var(--wapp-text);
   background: var(--wapp-surface-pill);
 }
@@ -2822,7 +2815,11 @@ textarea::placeholder {
   cursor: pointer;
 }
 
-.wapp-settings-search-result:hover,
+.wapp-settings-search-result:focus-visible {
+  outline-offset: -2px;
+}
+
+:where(:root:not([data-wapp-touch])) .wapp-settings-search-result:hover,
 .wapp-settings-search-result.active,
 .wapp-settings-search-result[aria-current="location"] {
   color: var(--wapp-text);
@@ -3544,7 +3541,7 @@ select.wapp-input,
   transition: opacity 120ms ease, transform 160ms var(--wapp-motion-ease);
 }
 
-.wapp-tab:hover,
+:where(:root:not([data-wapp-touch])) .wapp-tab:hover,
 .wapp-tab.active {
   color: var(--wapp-text);
 }
@@ -3788,7 +3785,7 @@ select.wapp-input,
   line-height: 1;
 }
 
-.wapp-dialog-close:hover {
+:where(:root:not([data-wapp-touch])) .wapp-dialog-close:hover {
   background: color-mix(in srgb, var(--wapp-muted), transparent 88%);
   color: var(--wapp-text);
 }
@@ -3903,7 +3900,7 @@ select.wapp-input,
   line-height: 1;
 }
 
-.wapp-modal-close:hover {
+:where(:root:not([data-wapp-touch])) .wapp-modal-close:hover {
   background: color-mix(in srgb, var(--wapp-muted), transparent 88%);
   color: var(--wapp-text);
 }
