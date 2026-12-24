@@ -30,8 +30,9 @@ function roots(): WeakMap<Element, WebAppRootEntry> {
 
 // A touchscreen can synthesize sticky :hover even when a mouse is also connected.
 function trackPointer(event: PointerEvent) {
-  if (event.pointerType !== "touch" && event.pointerType !== "mouse") return;
-  document.documentElement.toggleAttribute("data-wapp-touch", event.pointerType === "touch");
+  const pen = event.pointerType === "pen";
+  if (!pen && event.pointerType !== "touch" && event.pointerType !== "mouse") return;
+  document.documentElement.toggleAttribute("data-wapp-touch", event.pointerType === "touch" || (pen && event.buttons !== 0));
 }
 
 let mountedRuntimes = 0;

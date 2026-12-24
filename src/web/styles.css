@@ -2815,6 +2815,10 @@ textarea::placeholder {
   cursor: pointer;
 }
 
+.wapp-settings-search-result:focus-visible {
+  outline-offset: -2px;
+}
+
 :where(:root:not([data-wapp-touch])) .wapp-settings-search-result:hover,
 .wapp-settings-search-result.active,
 .wapp-settings-search-result[aria-current="location"] {

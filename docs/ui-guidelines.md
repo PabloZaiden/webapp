@@ -18,9 +18,10 @@ the main header. The mobile drawer backdrop dims the page; modal and dialog
 backdrops retain their separate blur.
 
 `renderWebApp` sets `data-wapp-touch` on the document root during touch
-interaction, including on devices with a mouse. Prefix custom hover selectors
-with `:where(:root:not([data-wapp-touch]))` to ignore simulated hover after a
-tap. Keep selected, expanded and focus-visible states independent of hover.
+or pen contact. Mouse movement and pen hover restore hover feedback. Prefix
+custom hover selectors with `:where(:root:not([data-wapp-touch]))` to ignore
+simulated hover after a tap. Keep selected, expanded and focus-visible states
+independent of hover.
 
 ## Transient notifications
 
