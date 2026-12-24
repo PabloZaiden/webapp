@@ -1,5 +1,6 @@
 import { useEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from "react";
-import { IconButton } from "./components";
+import { CloseIcon, IconButton } from "./components";
+import { useOptionalAppearance } from "./appearance";
 import { useHeaderActionsSnapshot } from "./header-actions";
 import { HeaderNotifications } from "./header-notifications";
 import { HeaderActionBar } from "./header-action-bar";
@@ -36,14 +37,14 @@ function isSidebarShortcutEditableTarget(target: EventTarget | null): boolean {
 function Icon({ name }: { name: "settings" | "sidebar" | "plus" | "home" | "search" | "bolt" | "chat" | "code" | "refresh" }) {
   const common = { "aria-hidden": true, viewBox: "0 0 24 24", className: "wapp-svg" };
   if (name === "settings") return <svg {...common}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.65 1.65 0 0 0 15 19.4a1.65 1.65 0 0 0-1 .6 1.65 1.65 0 0 0-.33 1.82V22a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-.6-1 1.65 1.65 0 0 0-1.82-.33H2a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-.6 1.65 1.65 0 0 0 .33-1.82V2a2 2 0 1 1 4 0v.09A1.65 1.65 0 0 0 15 4.6a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.33.34.64.6 1 .26.36.61.6 1 .6H22a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-2.51.4Z" /></svg>;
-  if (name === "sidebar") return <svg {...common}><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M10 5v14" /></svg>;
-  if (name === "plus") return <svg {...common}><path d="M12 5v14M5 12h14" /></svg>;
+  if (name === "sidebar") return <svg {...common}><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M9 4v16" /></svg>;
+  if (name === "plus") return <svg {...common}><path d="M12 4v16M4 12h16" /></svg>;
   if (name === "search") return <svg {...common}><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>;
   if (name === "bolt") return <svg {...common}><path d="m13 2-8 12h7l-1 8 8-12h-7l1-8Z" /></svg>;
   if (name === "chat") return <svg {...common}><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" /><path d="M8 9h8M8 13h5" /></svg>;
   if (name === "code") return <svg {...common}><path d="M8 8 4 12l4 4M16 8l4 4-4 4M14 4l-4 16" /></svg>;
   if (name === "refresh") return <svg {...common}><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5M3 12A9 9 0 0 1 18.5 5.7L21 8M21 3v5h-5" /></svg>;
-  return <svg {...common}><path d="M4 10.5 12 4l8 6.5V20H5v-7h14" /></svg>;
+  return <svg {...common}><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-4v-8H9v8H5a2 2 0 0 1-2-2z" /></svg>;
 }
 
 function ActionIcon({ icon }: { icon?: ReactNode }) {
@@ -145,7 +146,9 @@ export function AppShell({
   const nativePrimarySource = typeof window !== "undefined" && window.webappNativeToolbar
     ? primaryHeaderActions : EMPTY_PRIMARY_SOURCE;
   const primaryActions = useSyncExternalStore(nativePrimarySource.subscribe, nativePrimarySource.getSnapshot, nativePrimarySource.getSnapshot);
-  const { preference: theme } = useTheme();
+  const { preference: theme, resolvedTheme } = useTheme();
+  const appearance = useOptionalAppearance();
+  const colors = appearance?.safeTheme ? undefined : appearance?.selected.style?.[resolvedTheme];
   const mainHeaderRef = useRef<HTMLElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const blocked = useBlockingOverlay(sidebarRef);
@@ -256,6 +259,7 @@ export function AppShell({
     .filter((action) => !action.id || !primaryActionIds.has(action.id))
     .map((action, index) => nativeMenuAction(action, `menu:${action.id ?? action.label}:${index}`));
   const nativeToolbar = useNativeToolbar(routeKey, theme, {
+    accent: colors?.["--wapp-sidebar-accent"] ?? colors?.["--wapp-primary"],
     sidebarRef,
     sidebar: [
       {
@@ -395,7 +399,7 @@ export function AppShell({
                     onSearchChange("");
                     event.currentTarget.blur();
                     sidebarSearchInputRef.current?.blur();
-                  }}>×</button>
+                  }}><CloseIcon /></button>
               </div>
             </div>
           ) : null}

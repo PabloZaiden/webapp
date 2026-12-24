@@ -47,6 +47,10 @@ export function Button({
   );
 }
 
+export function CloseIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="wapp-svg"><path d="M6 6l12 12M18 6 6 18" /></svg>;
+}
+
 export function IconButton({
   active = false,
   className = "",
@@ -765,7 +769,7 @@ export function Modal({
             </div>
             {showCloseButton ? (
               <button type="button" className="wapp-modal-close" aria-label="Close" onClick={onClose}>
-                ×
+                <CloseIcon />
               </button>
             ) : null}
           </div>
@@ -861,7 +865,7 @@ export function Dialog({
           <h2>{title}</h2>
           {description ? <p>{description}</p> : null}
         </div>
-        {onClose ? <button type="button" className="wapp-dialog-close" aria-label="Close dialog" onClick={onClose}>×</button> : null}
+        {onClose ? <button type="button" className="wapp-dialog-close" aria-label="Close dialog" onClick={onClose}><CloseIcon /></button> : null}
       </div>
       <div className="wapp-dialog-body">
         {children}
@@ -939,7 +943,7 @@ export function ConfirmDialog({
             <div>
               <h2 id={titleId}>{title}</h2>
             </div>
-            <button type="button" className="wapp-dialog-close" aria-label="Close dialog" onClick={onCancel} disabled={loading}>×</button>
+            <button type="button" className="wapp-dialog-close" aria-label="Close dialog" onClick={onCancel} disabled={loading}><CloseIcon /></button>
           </div>
           <div className="wapp-dialog-body">
             <p>{message}</p>

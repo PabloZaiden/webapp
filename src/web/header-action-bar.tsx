@@ -122,11 +122,12 @@ export function HeaderActionBar({ primary, overflow, headerRef, ariaLabel, nativ
     ? []
     : [...extraPrimaryItems, ...mergedOverflow];
   const buttons = actions.map((action, index) => <Button key={action.id ?? `${action.label}:${index}`} size="sm" variant="primary"
+    icon={action.icon}
     tone={action.destructive ? "danger" : "neutral"}
     data-action-id={action.id ?? `${action.label}:${index}`}
     type={action.form !== undefined ? "submit" : "button"} form={action.form}
     loading={action.loading} disabled={action.disabled} onClick={action.onAction}>
-    {action.icon}{action.label}
+    {action.label}
   </Button>);
   const collapsedOnly = nativePresentation && hiddenPrimary;
   return <div className={`wapp-main-header-actions wapp-route-fade${collapsedOnly ? " wapp-main-header-actions-collapsed-only" : ""}`}>

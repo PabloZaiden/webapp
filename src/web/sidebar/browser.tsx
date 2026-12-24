@@ -224,7 +224,7 @@ export function SidebarBrowser({
     {hasFooter && <nav className="wapp-sidebar-dock" aria-label="Sidebar actions">
       {explore.length > 0 && <button ref={exploreTrigger} type="button" aria-expanded={panel === "explore"}
         onClick={() => setPanel(panel === "explore" ? null : "explore")}>
-        <svg className="wapp-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h7l2 3h9v12H3Z" /></svg>
+        <svg className="wapp-svg" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 6Q2 4 4 4H9L12 7H20Q22 7 22 9V18Q22 20 20 20H4Q2 20 2 18Z" /></svg>
         <span>Explore</span><Chevron />
       </button>}
       {action && <button type="button" disabled={action.disabled || action.busy} aria-busy={action.busy || undefined}
