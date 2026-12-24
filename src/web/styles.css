@@ -1960,7 +1960,7 @@ textarea::placeholder {
 
 .wapp-button-tone-neutral:not(.wapp-button-danger) > .wapp-button-content > .wapp-button-icon,
 .wapp-action-menu-quick-item:not(.danger) > .wapp-action-menu-quick-icon,
-.wapp-settings-nav-icon {
+.wapp-settings-nav button:not([aria-current="page"]) > .wapp-settings-nav-icon {
   color: var(--wapp-primary);
 }
 
