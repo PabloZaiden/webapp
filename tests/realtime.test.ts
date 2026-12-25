@@ -509,8 +509,19 @@ test("RealtimeRuntime probes healthy sockets and bypasses backoff when document 
   const port = server.port!;
   const runtime = createRealtimeRuntime({ url: `ws://127.0.0.1:${port}/ws` });
   let subscribed = deferred<void>();
+  let closedCount = 0;
+  let waitForClosed: { target: number; gate: ReturnType<typeof deferred<void>> } | undefined;
   const unsubscribe = runtime.subscribe({
     interest: { kinds: ["state"], resources: ["items"] },
+    onStatus: status => {
+      if (status === "closed") {
+        closedCount++;
+        if (waitForClosed && closedCount >= waitForClosed.target) {
+          waitForClosed.gate.resolve();
+          waitForClosed = undefined;
+        }
+      }
+    },
     onSubscribed: () => subscribed.resolve(),
     onEvent: () => {},
   });
@@ -525,9 +536,12 @@ test("RealtimeRuntime probes healthy sockets and bypasses backoff when document 
     expect(pings.length).toBeGreaterThan(pingsBefore);
     expect(connections).toBe(1);
 
-    // Simulate prolonged disconnect into retry backoff, then return to visibility to reconnect immediately.
+    // Let retries back off to 1,000 ms (3 closed transitions: initial close -> 250 ms -> 500 ms -> 1,000 ms pending),
+    // then restart the server and verify visibilitychange reconnects immediately instead of waiting for backoff.
+    const backedOff = deferred<void>();
+    waitForClosed = { target: closedCount + 3, gate: backedOff };
     await server.stop(true);
-    await Bun.sleep(100);
+    await bounded(backedOff.promise, "runtime backed off to 1,000 ms retry window");
     subscribed = deferred<void>();
     server = Bun.serve({
       port,
@@ -547,9 +561,13 @@ test("RealtimeRuntime probes healthy sockets and bypasses backoff when document 
         },
       },
     });
+    await Bun.sleep(50);
+    expect(connections).toBe(1);
+    const startedAt = performance.now();
     documentTarget.visibilityState = "visible";
     documentTarget.dispatchEvent(new Event("visibilitychange"));
     await bounded(subscribed.promise, "visibilitychange triggers immediate reconnect");
+    expect(performance.now() - startedAt).toBeLessThan(400);
     expect(connections).toBe(2);
   } finally {
     unsubscribe();
