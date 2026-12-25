@@ -32,7 +32,10 @@ export function useRealtimeRefresh<TEvent = ResourceRealtimeEvent>({
       await recovered;
     },
     onStatus: status => {
-      if (status !== "open") owner.deactivate();
+      if (status !== "open") {
+        owner.deactivate();
+        setError(undefined);
+      }
       latest.current.options.onStatus?.(status);
     },
     onEvent: event => {

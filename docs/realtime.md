@@ -39,11 +39,13 @@ through `onStatus`/`status`, not `onError`/`error`; applications should not turn
 those status changes into global error notices. Previously loaded data remains
 visible, and acknowledged reconnection refreshes authoritative state.
 
-Network failures from the configured API client also retire an open shared
+Network failures from the configured API client (including request timeouts and
+unaborted browser/WebKit transport aborts) also retire an open shared
 transport before rejecting the request. This suspends stale background reads
 and recovers them through the same acknowledged reconnection, even when HTTP
 fails before the WebSocket notices the interruption. Request construction
-errors, HTTP error responses and cancellation do not trigger this recovery.
+errors, HTTP error responses and explicit caller cancellation do not trigger
+this recovery.
 Successful response bodies are monitored through consumption, including JSON,
 text, binary reads, clones and direct stream readers, without buffering the whole
 response. A body transport failure retires the shared connection before the
@@ -292,8 +294,8 @@ No late acknowledgement/event can reactivate an obsolete client generation.
 The runtime restores current interests on reconnect and waits for their new
 acknowledgements before recovery. One heartbeat probes every 15 seconds, with
 a 5-second connection, pong, and subscription-ack deadline; one bounded
-exponential retry timer owns reconnect. Online/bfcache restoration can reconnect,
-but changing visibility alone does not replace a healthy socket.
+exponential retry timer owns reconnect. Online/bfcache restoration can reconnect, while returning to visibility probes
+an open socket or cancels reconnect backoff without replacing a healthy socket.
 
 Server limits default to 128 subscriptions, 64 KiB client messages and 1 MiB
 outbound buffered data; configure them under `realtime` as `maxSubscriptions`,

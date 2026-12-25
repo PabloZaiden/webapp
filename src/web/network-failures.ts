@@ -1,4 +1,4 @@
-type NetworkFailureListener = (request: Request, error: TypeError) => void;
+type NetworkFailureListener = (request: Request, error: Error) => void;
 
 const listeners = new Set<NetworkFailureListener>();
 
@@ -7,10 +7,20 @@ export function onNetworkFailure(listener: NetworkFailureListener): () => void {
   return () => listeners.delete(listener);
 }
 
+function isDomExceptionName(error: unknown, names: readonly string[]): error is DOMException {
+  return error instanceof DOMException && names.includes(error.name);
+}
+
+function isTransportFailure(request: Request, error: unknown): boolean {
+  if (isDomExceptionName(error, ["TimeoutError"])) return true;
+  if (request.signal.aborted) return false;
+  return error instanceof TypeError || isDomExceptionName(error, ["NetworkError", "AbortError"]);
+}
+
 function report(request: Request, error: unknown): void {
-  if (error instanceof TypeError && !request.signal.aborted) {
-    for (const listener of listeners) listener(request, error);
-  }
+  if (!isTransportFailure(request, error)) return;
+  const failure = error instanceof Error ? error : new Error(String(error));
+  for (const listener of listeners) listener(request, failure);
 }
 
 /** Keep fetch metadata and header immutability while monitoring the body stream. */
