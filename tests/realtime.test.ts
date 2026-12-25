@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { createWebAppServer, defineRoutes, jsonResponse } from "@pablozaiden/webapp/server";
 import { realtimeServerMessageSchema, type RealtimeServerMessage } from "@pablozaiden/webapp/contracts";
 import { createRealtimeRuntime } from "../src/web/realtime/connection";
+import { fetchAppRequest, onNetworkFailure } from "../src/web/network-failures";
 import { createVersionedSyncController, type VersionedSyncState } from "../src/web/realtime/versioned-sync";
 import { createLiveQueryController } from "../src/web/realtime/query-controller";
 
@@ -372,5 +373,209 @@ test("authoritative queries coalesce reads and serialize mutation reconciliation
     query.deactivate();
     runtime.dispose();
     await running.cleanup();
+  }
+});
+
+test("fetchAppRequest reports timeouts and unaborted WebKit transport aborts without reporting caller cancellation", async () => {
+  const originalFetch = globalThis.fetch;
+  const failures: { url: string; name: string }[] = [];
+  const off = onNetworkFailure((request, error) => {
+    failures.push({ url: request.url, name: error.name });
+  });
+  let mode: "timeout" | "webkit-abort" | "webkit-network" | "caller-abort" | "body-abort" | "body-timeout" = "timeout";
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const request = input instanceof Request ? input : new Request(input);
+    if (mode === "timeout") {
+      await new Promise<never>((_, reject) => {
+        request.signal.addEventListener("abort", () => reject(request.signal.reason), { once: true });
+      });
+    }
+    if (mode === "webkit-abort") throw new DOMException("The operation was aborted.", "AbortError");
+    if (mode === "webkit-network") throw new DOMException("Network error", "NetworkError");
+    if (mode === "caller-abort") {
+      await new Promise<never>((_, reject) => {
+        request.signal.addEventListener("abort", () => reject(request.signal.reason), { once: true });
+      });
+    }
+    if (mode === "body-abort" || mode === "body-timeout") {
+      const error = mode === "body-timeout"
+        ? new DOMException("The operation timed out.", "TimeoutError")
+        : new DOMException("The operation was aborted.", "AbortError");
+      const stream = new ReadableStream<Uint8Array>({
+        pull() { throw error; },
+      });
+      return new Response(stream, { status: 200 });
+    }
+    return new Response("ok");
+  }) as typeof fetch;
+  try {
+    mode = "timeout";
+    const caller = new AbortController();
+    await expect(fetchAppRequest(new Request("http://example.test/timeout", {
+      signal: AbortSignal.any([caller.signal, AbortSignal.timeout(15)]),
+    }))).rejects.toThrow();
+    expect(failures).toEqual([{ url: "http://example.test/timeout", name: "TimeoutError" }]);
+
+    failures.length = 0;
+    mode = "webkit-abort";
+    await expect(fetchAppRequest(new Request("http://example.test/webkit-abort"))).rejects.toThrow();
+    mode = "webkit-network";
+    await expect(fetchAppRequest(new Request("http://example.test/webkit-network"))).rejects.toThrow();
+    expect(failures).toEqual([
+      { url: "http://example.test/webkit-abort", name: "AbortError" },
+      { url: "http://example.test/webkit-network", name: "NetworkError" },
+    ]);
+
+    failures.length = 0;
+    mode = "caller-abort";
+    const explicit = new AbortController();
+    const pending = fetchAppRequest(new Request("http://example.test/caller-abort", {
+      signal: AbortSignal.any([explicit.signal, AbortSignal.timeout(5_000)]),
+    }));
+    explicit.abort(new DOMException("Cancelled", "AbortError"));
+    await expect(pending).rejects.toThrow();
+    expect(failures).toEqual([]);
+
+    failures.length = 0;
+    mode = "body-abort";
+    const bodyAbortRes = await fetchAppRequest(new Request("http://example.test/body-abort"));
+    await expect(bodyAbortRes.text()).rejects.toThrow();
+    mode = "body-timeout";
+    const bodyTimeoutRes = await fetchAppRequest(new Request("http://example.test/body-timeout"));
+    await expect(bodyTimeoutRes.text()).rejects.toThrow();
+    expect(failures).toEqual([
+      { url: "http://example.test/body-abort", name: "AbortError" },
+      { url: "http://example.test/body-timeout", name: "TimeoutError" },
+    ]);
+  } finally {
+    off();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("createLiveQueryController clears stale error on suspend while preserving data", async () => {
+  let fail = false;
+  const states: { data?: string; error?: string; loading: boolean }[] = [];
+  const controller = createLiveQueryController<string>({
+    load: async () => {
+      if (fail) throw new Error("transient");
+      return "loaded";
+    },
+    onChange: next => states.push({ data: next.data, error: next.error?.message, loading: next.loading }),
+  });
+  await controller.activate();
+  expect(controller.getState()).toEqual({ data: "loaded", loading: false });
+  fail = true;
+  await controller.invalidate();
+  expect(controller.getState().error?.message).toBe("transient");
+  expect(controller.getState().data).toBe("loaded");
+  controller.suspend();
+  expect(controller.getState()).toEqual({ data: "loaded", error: undefined, loading: false });
+  expect(states.at(-1)).toEqual({ data: "loaded", error: undefined, loading: false });
+  controller.deactivate();
+});
+
+test("RealtimeRuntime probes healthy sockets and bypasses backoff when document becomes visible", async () => {
+  const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
+  const windowTarget = new EventTarget();
+  const documentTarget = new EventTarget() as EventTarget & { visibilityState: DocumentVisibilityState };
+  documentTarget.visibilityState = "visible";
+  Object.defineProperty(globalThis, "window", { value: windowTarget, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "document", { value: documentTarget, configurable: true, writable: true });
+
+  const pings: number[] = [];
+  let connections = 0;
+  let server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(req, srv) {
+      if (srv.upgrade(req)) return undefined;
+      return new Response("ok");
+    },
+    websocket: {
+      open() { connections++; },
+      message(ws, raw) {
+        const frame = JSON.parse(String(raw)) as { type: string; subscriptionId?: string; generation?: number };
+        if (frame.type === "ping") {
+          pings.push(Date.now());
+          ws.send(JSON.stringify({ type: "pong" }));
+        } else if (frame.type === "subscribe") {
+          ws.send(JSON.stringify({ type: "subscribed", subscriptionId: frame.subscriptionId, generation: frame.generation }));
+        }
+      },
+    },
+  });
+  const port = server.port!;
+  const runtime = createRealtimeRuntime({ url: `ws://127.0.0.1:${port}/ws` });
+  let subscribed = deferred<void>();
+  let closedCount = 0;
+  let waitForClosed: { target: number; gate: ReturnType<typeof deferred<void>> } | undefined;
+  const unsubscribe = runtime.subscribe({
+    interest: { kinds: ["state"], resources: ["items"] },
+    onStatus: status => {
+      if (status === "closed") {
+        closedCount++;
+        if (waitForClosed && closedCount >= waitForClosed.target) {
+          waitForClosed.gate.resolve();
+          waitForClosed = undefined;
+        }
+      }
+    },
+    onSubscribed: () => subscribed.resolve(),
+    onEvent: () => {},
+  });
+  try {
+    await bounded(subscribed.promise, "initial subscription acknowledged");
+    const pingsBefore = pings.length;
+    documentTarget.visibilityState = "hidden";
+    documentTarget.dispatchEvent(new Event("visibilitychange"));
+    documentTarget.visibilityState = "visible";
+    documentTarget.dispatchEvent(new Event("visibilitychange"));
+    for (let i = 0; i < 40 && pings.length === pingsBefore; i++) await Bun.sleep(10);
+    expect(pings.length).toBeGreaterThan(pingsBefore);
+    expect(connections).toBe(1);
+
+    // Let retries back off to 1,000 ms (3 closed transitions: initial close -> 250 ms -> 500 ms -> 1,000 ms pending),
+    // then restart the server and verify visibilitychange reconnects immediately instead of waiting for backoff.
+    const backedOff = deferred<void>();
+    waitForClosed = { target: closedCount + 3, gate: backedOff };
+    await server.stop(true);
+    await bounded(backedOff.promise, "runtime backed off to 1,000 ms retry window");
+    subscribed = deferred<void>();
+    server = Bun.serve({
+      port,
+      hostname: "127.0.0.1",
+      fetch(req, srv) {
+        if (srv.upgrade(req)) return undefined;
+        return new Response("ok");
+      },
+      websocket: {
+        open() { connections++; },
+        message(ws, raw) {
+          const frame = JSON.parse(String(raw)) as { type: string; subscriptionId?: string; generation?: number };
+          if (frame.type === "ping") ws.send(JSON.stringify({ type: "pong" }));
+          else if (frame.type === "subscribe") {
+            ws.send(JSON.stringify({ type: "subscribed", subscriptionId: frame.subscriptionId, generation: frame.generation }));
+          }
+        },
+      },
+    });
+    await Bun.sleep(50);
+    expect(connections).toBe(1);
+    const startedAt = performance.now();
+    documentTarget.visibilityState = "visible";
+    documentTarget.dispatchEvent(new Event("visibilitychange"));
+    await bounded(subscribed.promise, "visibilitychange triggers immediate reconnect");
+    expect(performance.now() - startedAt).toBeLessThan(400);
+    expect(connections).toBe(2);
+  } finally {
+    unsubscribe();
+    runtime.dispose();
+    await server.stop(true);
+    if (originalWindow === undefined) delete (globalThis as Record<string, unknown>)["window"];
+    else Object.defineProperty(globalThis, "window", { value: originalWindow, configurable: true, writable: true });
+    if (originalDocument === undefined) delete (globalThis as Record<string, unknown>)["document"];
+    else Object.defineProperty(globalThis, "document", { value: originalDocument, configurable: true, writable: true });
   }
 });

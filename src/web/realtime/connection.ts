@@ -252,12 +252,30 @@ export class RealtimeRuntime implements RealtimeSource {
     void this.connect();
   };
   private pageShow = (event: PageTransitionEvent): void => { if (event.persisted) this.reconnect(); };
+  private visibilityChange = (): void => {
+    if (typeof document === "undefined" || document.visibilityState !== "visible") return;
+    if (!this.subscriptions.size || this.stopped || this.blocked) return;
+    if (this.socketOpen) {
+      if (this.deadline === undefined) {
+        clearTimeout(this.heartbeat);
+        this.heartbeat = undefined;
+        this.ping();
+      }
+      return;
+    }
+    if (this.retry !== undefined) {
+      clearTimeout(this.retry);
+      this.retry = undefined;
+      void this.connect();
+    }
+  };
 
   private listen(): void {
     if (this.listening || typeof window === "undefined") return;
     this.listening = true;
     window.addEventListener("online", this.reconnect);
     window.addEventListener("pageshow", this.pageShow);
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.visibilityChange);
   }
 
   private stopTransport(): void {
@@ -267,6 +285,7 @@ export class RealtimeRuntime implements RealtimeSource {
     if (this.listening) {
       window.removeEventListener("online", this.reconnect);
       window.removeEventListener("pageshow", this.pageShow);
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.visibilityChange);
       this.listening = false;
     }
   }

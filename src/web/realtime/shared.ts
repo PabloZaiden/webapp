@@ -21,9 +21,10 @@ export function resetRealtimeRuntime(): void {
   currentUrl = undefined;
 }
 onNetworkFailure((request, error) => {
+  if (!runtime) return;
   if (new URL(request.url).origin !== new URL(appPath("/api/config")).origin) return;
   // Suspend reads before their rejection can become a per-resource error.
-  runtime?.recoverFromNetworkFailure?.(error);
+  runtime.recoverFromNetworkFailure?.(error);
 });
 
 export function setRealtimeIdentity(next: string | undefined, path?: string): void {

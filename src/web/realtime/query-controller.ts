@@ -103,6 +103,7 @@ export function createLiveQueryController<TData>(options: LiveQueryControllerOpt
       readable = false;
       cancelRead();
       dirty = true;
+      if (state.error !== undefined) emit({ ...state, error: undefined });
     },
     reset(data?: TData): void {
       deactivate();
