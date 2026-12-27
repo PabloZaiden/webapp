@@ -14,7 +14,9 @@ function requestRouteChange(hash: string, onCommit?: () => void): boolean {
 }
 
 export function routeMatches(left: WebAppRoute | undefined, right: WebAppRoute): boolean {
-  return left?.view === right.view && Object.entries(left).every(([key, value]) => right[key] === value);
+  if (!left || left.view !== right.view) return false;
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...keys].every((key) => left[key] === right[key]);
 }
 
 export function routeToHash(route: WebAppRoute): string {
