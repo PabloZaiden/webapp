@@ -27,7 +27,7 @@ declare global {
     __toolbarSnapshots: unknown[];
     __invokeNative: (id: string, scope?: string) => Promise<void>;
     __setNativeSupported: (value: boolean) => void;
-    __holdNextUpdates: (mode: "long-primary" | null) => void;
+    __holdNextUpdates: (mode: "all" | "long-primary" | null) => void;
     __flushPendingUpdates: () => number;
     __pendingUpdateCount: () => number;
     __setLongDisabled: (value: boolean) => void;
@@ -43,7 +43,7 @@ window.__createdCount = 0;
 window.__entityNewChatCount = 0;
 
 let nativeSupported = true;
-let holdMode: "long-primary" | null = null;
+let holdMode: "all" | "long-primary" | null = null;
 const pendingResolvers: Array<() => void> = [];
 let actionHandler: ((scope: string, id: string) => void | Promise<void>) | undefined;
 const listeners = new Set<() => void>();
@@ -51,7 +51,7 @@ const listeners = new Set<() => void>();
 window.webappNativeToolbar = {
   async update(snapshot) {
     window.__toolbarSnapshots.push(snapshot);
-    if (snapshot !== null && holdMode === "long-primary" && snapshot.primary[0]?.label === "Save Very Long Configuration Changes") {
+    if (snapshot !== null && (holdMode === "all" || (holdMode === "long-primary" && snapshot.primary[0]?.label === "Save Very Long Configuration Changes"))) {
       await new Promise<void>((resolve) => pendingResolvers.push(resolve));
     }
     return nativeSupported;
@@ -279,17 +279,18 @@ renderWebApp(
     })()`);
     expect(nativeBoundary).toEqual({ primaryVisible: true, hasWebMenu: false, primaryLabels: ["Save Changes"] });
 
-    // Revoking native presentation adds the web overflow trigger, which forces Save Changes into the web overflow menu.
+    // Revoking native presentation restores web sidebar/header chrome, forcing Save Changes into the web overflow menu.
     await webview.evaluate(`window.__setNativeSupported(false)`);
-    const fallbackState = await waitFor<{ hasWebMenu: boolean; primaryVisible: boolean }>(`(() => {
+    const fallbackState = await waitFor<{ hasWebMenu: boolean; primaryVisible: boolean; hasSidebarHeader: boolean }>(`(() => {
       const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Changes");
       const hasWebMenu = Boolean(document.querySelector('header button[aria-haspopup="menu"]'));
-      if (!btn || !hasWebMenu) return null;
+      const hasSidebarHeader = Boolean(document.querySelector('#wapp-sidebar .wapp-sidebar-header'));
+      if (!btn || !hasWebMenu || !hasSidebarHeader) return null;
       const primaryVisible = getComputedStyle(btn).visibility === "visible";
       if (primaryVisible) return null;
-      return { hasWebMenu, primaryVisible };
+      return { hasWebMenu, primaryVisible, hasSidebarHeader };
     })()`);
-    expect(fallbackState).toEqual({ hasWebMenu: true, primaryVisible: false });
+    expect(fallbackState).toEqual({ hasWebMenu: true, primaryVisible: false, hasSidebarHeader: true });
 
     // On desktop web (without native toolbar), Save Changes stays visible in the header AND also appears in the web menu alongside Reset.
     await webview.resize(1200, 700);
@@ -380,12 +381,12 @@ renderWebApp(
     // Back to #/form at 390px under native presentation: both the header button and native bridge submit the form.
     await webview.resize(390, 700);
     await webview.evaluate(`location.hash = "#/form"`);
-    const restoredForm = await waitFor<{ primaryId: string }>(`(() => {
+    const restoredForm = await waitFor<{ scope: string; primaryId: string }>(`(() => {
       const snap = window.__toolbarSnapshots?.at(-1);
       const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Changes");
       if (!snap || !btn || getComputedStyle(btn).visibility !== "visible") return null;
       if (snap.primary.length !== 1 || snap.primary[0].label !== "Save Changes") return null;
-      return { primaryId: snap.primary[0].id };
+      return { scope: snap.scope, primaryId: snap.primary[0].id };
     })()`);
 
     await webview.evaluate(`[...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Changes").click()`);
@@ -397,18 +398,47 @@ renderWebApp(
     ]);
 
     // 2. Navigate to route whose primary label exceeds half of the 390px header while holding native update:
-    // while the new route's snapshot is pending host acceptance, web fallback menu stays available so the action is never lost.
-    await webview.evaluate(`window.__holdNextUpdates("long-primary")`);
+    // native presentation stays active so web sidebar/header chrome does not flash, while the new route's primary stays visible until accepted.
+    await webview.evaluate(`window.__holdNextUpdates("all")`);
     await webview.evaluate(`location.hash = "#/long"`);
-    await waitFor<boolean>(`window.__pendingUpdateCount() > 0 && window.__toolbarSnapshots.at(-1)?.primary?.[0]?.label === "Save Very Long Configuration Changes"`);
+    await waitFor<boolean>(`window.__pendingUpdateCount() > 0 && [...document.querySelectorAll('header button')].some((el) => el.textContent?.trim() === "Save Very Long Configuration Changes")`);
     const duringPendingAccept = await webview.evaluate(`(() => {
       const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Very Long Configuration Changes");
       return {
         buttonVisibility: btn ? getComputedStyle(btn).visibility : null,
         hasWebMenu: Boolean(document.querySelector('header button[aria-haspopup="menu"]')),
+        hasSidebarHeader: Boolean(document.querySelector('#wapp-sidebar .wapp-sidebar-header')),
+        hasSidebarToggle: Boolean(document.querySelector('header button[aria-label*="sidebar" i]')),
       };
-    })()`) as { buttonVisibility: string | null; hasWebMenu: boolean };
-    expect(duringPendingAccept.buttonVisibility === "visible" || duringPendingAccept.hasWebMenu).toBe(true);
+    })()`) as {
+      buttonVisibility: string | null;
+      hasWebMenu: boolean;
+      hasSidebarHeader: boolean;
+      hasSidebarToggle: boolean;
+    };
+    expect(duringPendingAccept).toEqual({
+      buttonVisibility: "visible",
+      hasWebMenu: false,
+      hasSidebarHeader: false,
+      hasSidebarToggle: false,
+    });
+
+    // While the new route update is pending, confirmed sidebar commands remain callable using the still-displayed
+    // scope, while previous-route page actions remain rejected.
+    const stalePageActionError = await webview.evaluate(`(async () => {
+      try {
+        await window.__invokeNative(${JSON.stringify(restoredForm.primaryId)}, ${JSON.stringify(restoredForm.scope)});
+        return null;
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
+    })()`);
+    expect(stalePageActionError).toBe("This toolbar action is no longer available.");
+    expect(await webview.evaluate(`document.querySelector('#wapp-sidebar')?.inert`)).toBe(true);
+    await webview.evaluate(`window.__invokeNative("sidebar:toggle", ${JSON.stringify(restoredForm.scope)})`);
+    expect(await waitFor<boolean>(`document.querySelector('#wapp-sidebar')?.inert === false`)).toBe(true);
+    await webview.evaluate(`window.__invokeNative("sidebar:toggle", ${JSON.stringify(restoredForm.scope)})`);
+    expect(await waitFor<boolean>(`document.querySelector('#wapp-sidebar')?.inert === true`)).toBe(true);
 
     await webview.evaluate(`(() => { window.__holdNextUpdates(null); window.__flushPendingUpdates(); })()`);
     const longCollapsed = await waitFor<{
@@ -423,7 +453,7 @@ renderWebApp(
       const header = document.querySelector("header");
       const btn = [...document.querySelectorAll('header button')].find((el) => el.textContent?.trim() === "Save Very Long Configuration Changes");
       if (!snap || !header || !btn) return null;
-      if (snap.primary.length !== 1) return null;
+      if (snap.primary.length !== 1 || snap.primary[0]?.disabled) return null;
       const hasSidebarToggle = Boolean(header.querySelector('button[aria-label*="sidebar" i]'));
       const hasWebMenu = Boolean(header.querySelector('button[aria-haspopup="menu"]'));
       const buttonVisibility = getComputedStyle(btn).visibility;

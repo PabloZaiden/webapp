@@ -109,7 +109,11 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   const host = typeof window === "undefined" ? undefined : window.webappNativeToolbar;
   const scope = useMemo(() => host ? crypto.randomUUID() : "", [host, routeKey]);
   const { error: notifyError } = useToast();
-  const [presented, setPresented] = useState<{ scope: string; primaryIds: ReadonlySet<string> }>();
+  const [presented, setPresented] = useState<{
+    host: NativeToolbarHost;
+    scope: string;
+    primaryIds: ReadonlySet<string>;
+  }>();
   const [, refreshHost] = useReducer((version: number) => version + 1, 0);
   const blocked = useBlockingOverlay(actions.sidebarRef);
   const pageBlocked = useBlockingOverlay();
@@ -119,14 +123,27 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   const sidebar = block(actions.sidebar, blocked);
   const primary = block(actions.primary, pageBlocked);
   const menu = block(actions.menu, pageBlocked);
-  const active = host !== undefined && presented?.scope === scope;
+  const active = host !== undefined && presented?.host === host;
   const primaryPresented = active
+    && presented.scope === scope
     && primary.length > 0
     && primary.every((item) => presented.primaryIds.has(item.id));
-  const registry = useRef({ scope, items: new Map<string, NativeToolbarAction>() });
+  const registry = useRef<{
+    scope: string;
+    presentedScope: string | undefined;
+    sidebarItems: Map<string, NativeToolbarAction>;
+    pageItems: Map<string, NativeToolbarAction>;
+  }>({
+    scope,
+    presentedScope: presented?.scope,
+    sidebarItems: new Map(),
+    pageItems: new Map(),
+  });
   registry.current = {
     scope,
-    items: new Map([...sidebar, ...primary, ...menu].map((item) => [item.id, item])),
+    presentedScope: active ? presented?.scope : undefined,
+    sidebarItems: new Map(sidebar.map((item) => [item.id, item])),
+    pageItems: new Map([...primary, ...menu].map((item) => [item.id, item])),
   };
   const describe = (items: NativeToolbarAction[]): NativeToolbarItem[] => items.map(({ invoke, ...item }) => item);
   const snapshot: NativeToolbarSnapshot = {
@@ -140,10 +157,14 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
 
   useEffect(() => {
     if (!host) return;
-    const removeHandler = host.setActionHandler(async (scope, id) => {
+    const removeHandler = host.setActionHandler(async (requestedScope, id) => {
       const current = registry.current;
-      const item = current.items.get(id);
-      if (scope !== current.scope || !item) throw new Error("This toolbar action is no longer available.");
+      const item = requestedScope === current.scope
+        ? (current.sidebarItems.get(id) ?? current.pageItems.get(id))
+        : requestedScope === current.presentedScope
+          ? current.sidebarItems.get(id)
+          : undefined;
+      if (!item) throw new Error("This toolbar action is no longer available.");
       if (item.disabled || item.busy) throw new Error("This toolbar action is disabled.");
       await item.invoke();
     });
@@ -167,6 +188,7 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
       void publishToolbar(host, published).then((supported) => {
         if (!disposed && request === generation) {
           setPresented(supported ? {
+            host,
             scope: published.scope,
             primaryIds: new Set(published.primary.map((item) => item.id)),
           } : undefined);
