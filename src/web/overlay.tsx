@@ -43,6 +43,10 @@ export function ownedMenus(surface: HTMLElement): HTMLElement[] {
   return Array.from(menuOwners.keys()).filter((menu) => surface.contains(menuOwners.get(menu) ?? null));
 }
 
+export function hasBlockingOverlay(): boolean {
+  return overlayStack.length > 0;
+}
+
 export function useBlockingOverlay(except?: RefObject<HTMLElement | null>): boolean {
   return useSyncExternalStore(
     (listener) => { overlayListeners.add(listener); return () => { overlayListeners.delete(listener); }; },
