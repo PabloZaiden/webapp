@@ -34,11 +34,33 @@ declare global {
   interface Window {
     __viewTransitionCalls: number;
     __supportsViewTransitions: boolean;
+    __confirmOpen: boolean;
+    __navigate: (view: string) => void;
   }
 }
 
+const originalMatchMedia = window.matchMedia.bind(window);
+window.matchMedia = ((query: string) => {
+  const result = originalMatchMedia(query);
+  if (query === "(prefers-reduced-motion: reduce)") {
+    return {
+      media: query,
+      matches: false,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent() { return false; },
+    } as unknown as MediaQueryList;
+  }
+  return result;
+}) as typeof window.matchMedia;
+
 window.__viewTransitionCalls = 0;
 window.__supportsViewTransitions = typeof document.startViewTransition === "function";
+window.__confirmOpen = false;
+window.__navigate = (view: string) => { replaceWebAppRoute({ view }); };
 if (typeof document.startViewTransition === "function") {
   const original = document.startViewTransition.bind(document);
   document.startViewTransition = ((callback: ViewTransitionUpdateCallback) => {
@@ -67,6 +89,7 @@ function HomePage() {
 
 function App() {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  window.__confirmOpen = confirmOpen;
   return (
     <>
       <WebAppRoot
@@ -148,7 +171,7 @@ renderWebApp(<App />);
     const countAfterNormalNav = await webview.evaluate(`window.__viewTransitionCalls`) as number;
     expect(countAfterNormalNav).toBe(1);
 
-    // 2. Navigating while a confirm dialog is mounted skips view transitions.
+    // 2. Navigating while a confirm dialog is open and while it has committed its closing state skips view transitions.
     await webview.evaluate(`(() => {
       const btn = [...document.querySelectorAll("button")].find((el) => el.textContent?.trim() === "Delete item");
       btn?.click();
@@ -159,16 +182,28 @@ renderWebApp(<App />);
       btn?.click();
     })()`);
     await waitFor(`Boolean(document.querySelector('[data-testid="home-view"]'))`);
+    const countAfterConfirmNav = await webview.evaluate(`window.__viewTransitionCalls`) as number;
+    expect(countAfterConfirmNav).toBe(1);
+
+    // Wait for React to commit open=false while the dialog remains mounted in its closing phase, then navigate again.
+    const closingNavigation = await webview.evaluate(`(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const stillMounted = Boolean(document.querySelector('[role="alertdialog"], [role="dialog"]'));
+      const openState = window.__confirmOpen;
+      if (stillMounted && !openState) {
+        window.__navigate("detail");
+      }
+      return { stillMounted, openState };
+    })()`) as { stillMounted: boolean; openState: boolean };
+    expect(closingNavigation).toEqual({ stillMounted: true, openState: false });
+    await waitFor(`Boolean(document.querySelector('[data-testid="detail-view"]'))`);
     await waitFor(`!document.querySelector('[role="alertdialog"], [role="dialog"]')`);
-    const countAfterOverlayNav = await webview.evaluate(`window.__viewTransitionCalls`) as number;
-    expect(countAfterOverlayNav).toBe(1);
+    const countAfterClosingNav = await webview.evaluate(`window.__viewTransitionCalls`) as number;
+    expect(countAfterClosingNav).toBe(1);
 
     // 3. Once the overlay unmounts, view transitions resume normally.
-    await webview.evaluate(`(() => {
-      const btn = [...document.querySelectorAll("button")].find((el) => el.textContent?.trim() === "Open detail");
-      btn?.click();
-    })()`);
-    await waitFor(`Boolean(document.querySelector('[data-testid="detail-view"]'))`);
+    await webview.evaluate(`window.__navigate("home")`);
+    await waitFor(`Boolean(document.querySelector('[data-testid="home-view"]'))`);
     const countAfterOverlayGone = await webview.evaluate(`window.__viewTransitionCalls`) as number;
     expect(countAfterOverlayGone).toBe(2);
   } finally {
