@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SidebarNode, SidebarPin, SidebarPinProvider } from "./sidebar/types";
+import { routeMatches } from "./routing";
 import { readStorage, warnStorageIssue, writeStorage } from "./storage";
 import { clientScopedStorageKey } from "./preferences";
 import { sidebarPinSchema } from "../contracts/sidebar-pins";
@@ -188,11 +189,6 @@ export function toStoredPin(node: SidebarNode): StoredSidebarPin | undefined {
   };
 }
 
-function routesEqual(left: SidebarPin["route"], right: SidebarPin["route"]): boolean {
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
-  return [...keys].every((key) => left[key] === right[key]);
-}
-
 function storedPinsEqual(left: StoredSidebarPin, right: StoredSidebarPin): boolean {
   return left.id === right.id
     && left.title === right.title
@@ -201,7 +197,7 @@ function storedPinsEqual(left: StoredSidebarPin, right: StoredSidebarPin): boole
     && left.badgeVariant === right.badgeVariant
     && left.badgeAppearance === right.badgeAppearance
     && left.itemLayout === right.itemLayout
-    && routesEqual(left.route, right.route);
+    && routeMatches(left.route, right.route);
 }
 
 function reconcileStoredPins(pins: StoredSidebarPin[], nodes: SidebarNode[]): StoredSidebarPin[] {
