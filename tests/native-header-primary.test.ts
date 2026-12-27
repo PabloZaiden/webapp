@@ -29,6 +29,7 @@ declare global {
     __setNativeSupported: (value: boolean) => void;
     __holdNextUpdates: (mode: "all" | "long-primary" | null) => void;
     __flushPendingUpdates: () => number;
+    __flushNextPendingUpdate: () => boolean;
     __pendingUpdateCount: () => number;
     __setLongDisabled: (value: boolean) => void;
     __submissions: Array<{ form: string; value: string }>;
@@ -81,6 +82,13 @@ window.__flushPendingUpdates = () => {
   const count = pendingResolvers.length;
   while (pendingResolvers.length) pendingResolvers.shift()?.();
   return count;
+};
+
+window.__flushNextPendingUpdate = () => {
+  const next = pendingResolvers.shift();
+  if (!next) return false;
+  next();
+  return true;
 };
 
 window.__pendingUpdateCount = () => pendingResolvers.length;
@@ -514,10 +522,49 @@ renderWebApp(
     await webview.evaluate(`window.__invokeNative(${JSON.stringify(longCollapsed.primaryIds[0])}, ${JSON.stringify(longCollapsed.scope)})`);
     expect((await webview.evaluate(`window.__submissions`) as Array<{ form: string; value: string }>).length).toBe(6);
 
-    // 4. Switch route to #/create at 390px: primary stays visible in web header AND published in snapshot.primary,
-    // even with empty overflow, and old route's scope is rejected.
+    // 4. Rapid A (#/long) -> B (#/form) -> C (#/create) navigation at 390px:
+    // B's confirmed publication must still update presentedScope after B's route effect is disposed,
+    // so B's sidebar commands keep working while C is pending and stale A/B page actions remain rejected.
     await webview.resize(390, 700);
+    await waitFor<boolean>(`window.innerWidth === 390 && window.__toolbarSnapshots.at(-1)?.scope === ${JSON.stringify(longCollapsed.scope)} && window.__toolbarSnapshots.at(-1)?.sidebar?.some((i) => i.id === "sidebar:toggle" && i.label === "Show sidebar")`);
+    await webview.evaluate(`window.__holdNextUpdates("all")`);
+    await webview.evaluate(`location.hash = "#/form"`);
+    const rapidBScope = await waitFor<string>(`(() => {
+      const snap = window.__toolbarSnapshots.at(-1);
+      if (!snap || snap.scope === ${JSON.stringify(longCollapsed.scope)} || window.__pendingUpdateCount() === 0) return null;
+      return snap.scope;
+    })()`);
     await webview.evaluate(`location.hash = "#/create"`);
+    await waitFor<boolean>(`[...document.querySelectorAll('header button')].some((el) => el.textContent?.trim() === "Create")`);
+
+    // Release B's held update(s) until C's update starts and is held.
+    for (let step = 0; step < 5; step++) {
+      const latestScope = await webview.evaluate(`window.__toolbarSnapshots.at(-1)?.scope`) as string;
+      if (latestScope !== rapidBScope && (await webview.evaluate(`window.__pendingUpdateCount()`) as number) > 0) break;
+      await webview.evaluate(`window.__flushNextPendingUpdate()`);
+      await waitFor<boolean>(`window.__pendingUpdateCount() > 0`);
+    }
+    const pendingCScope = await waitFor<string>(`(() => {
+      const snap = window.__toolbarSnapshots.at(-1);
+      if (!snap || snap.scope === ${JSON.stringify(rapidBScope)} || window.__pendingUpdateCount() === 0) return null;
+      return snap.scope;
+    })()`);
+    expect(pendingCScope).not.toBe(rapidBScope);
+
+    const staleASidebarError = await webview.evaluate(`window.__invokeNative("sidebar:toggle", ${JSON.stringify(longCollapsed.scope)}).then(() => null, (e) => e instanceof Error ? e.message : String(e))`);
+    expect(staleASidebarError).toBe("This toolbar action is no longer available.");
+    const staleBPageError = await webview.evaluate(`window.__invokeNative(${JSON.stringify(restoredForm.primaryId)}, ${JSON.stringify(rapidBScope)}).then(() => null, (e) => e instanceof Error ? e.message : String(e))`);
+    expect(staleBPageError).toBe("This toolbar action is no longer available.");
+
+    expect(await webview.evaluate(`document.querySelector('#wapp-sidebar')?.inert`)).toBe(true);
+    await webview.evaluate(`window.__invokeNative("sidebar:toggle", ${JSON.stringify(rapidBScope)})`);
+    expect(await waitFor<boolean>(`document.querySelector('#wapp-sidebar')?.inert === false`)).toBe(true);
+    await webview.evaluate(`window.__invokeNative("sidebar:toggle", ${JSON.stringify(rapidBScope)})`);
+    expect(await waitFor<boolean>(`document.querySelector('#wapp-sidebar')?.inert === true`)).toBe(true);
+
+    // Release C (#/create): primary stays visible in web header AND published in snapshot.primary,
+    // even with empty overflow, and old route's scope is rejected.
+    await webview.evaluate(`(() => { window.__holdNextUpdates(null); window.__flushPendingUpdates(); })()`);
     const createState = await waitFor<{
       buttonVisibility: string;
       primaryIds: string[];
@@ -530,7 +577,7 @@ renderWebApp(
       if (!snap || !header || !btn) return null;
       const hasSidebarToggle = Boolean(header.querySelector('button[aria-label*="sidebar" i]'));
       const buttonVisibility = getComputedStyle(btn).visibility;
-      if (hasSidebarToggle || buttonVisibility !== "visible" || snap.primary.length !== 1 || snap.primary[0].label !== "Create" || snap.menu.length !== 0) return null;
+      if (hasSidebarToggle || buttonVisibility !== "visible" || snap.primary.length !== 1 || snap.primary[0].label !== "Create" || snap.primary[0].disabled || snap.menu.length !== 0) return null;
       return {
         buttonVisibility,
         primaryIds: snap.primary.map((i) => i.id),

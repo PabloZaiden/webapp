@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type RefObject } from "react";
 import type { ThemePreference } from "../contracts";
 import { isDestructiveActionMenuItem, normalizeActionMenuGroup, partitionActionMenuItems, submitActionMenuForm } from "./action-menu-item";
 import type { ActionMenuItem } from "./sidebar/types";
@@ -155,8 +155,37 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   currentSnapshot.current = snapshot;
   const serialized = JSON.stringify(snapshot);
 
+  const activeHost = useRef<NativeToolbarHost | undefined>(undefined);
+  const publishSeq = useRef(0);
+  const appliedSeq = useRef(0);
+
+  const publishCurrent = useCallback(() => {
+    if (!host) return;
+    if (window.webappNativeToolbar !== host) {
+      refreshHost();
+      return;
+    }
+    const seq = ++publishSeq.current;
+    const published = currentSnapshot.current;
+    void publishToolbar(host, published).then((supported) => {
+      if (activeHost.current !== host || window.webappNativeToolbar !== host || seq < appliedSeq.current) return;
+      appliedSeq.current = seq;
+      setPresented(supported ? {
+        host,
+        scope: published.scope,
+        primaryIds: new Set(published.primary.map((item) => item.id)),
+      } : undefined);
+    }).catch((error: unknown) => {
+      if (activeHost.current !== host || window.webappNativeToolbar !== host || seq < appliedSeq.current) return;
+      appliedSeq.current = seq;
+      setPresented(undefined);
+      notifyError(`Unable to present the native toolbar: ${String(error)}`);
+    });
+  }, [host, notifyError]);
+
   useEffect(() => {
     if (!host) return;
+    activeHost.current = host;
     const removeHandler = host.setActionHandler(async (requestedScope, id) => {
       const current = registry.current;
       const item = requestedScope === current.scope
@@ -168,42 +197,20 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
       if (item.disabled || item.busy) throw new Error("This toolbar action is disabled.");
       await item.invoke();
     });
+    const unsubscribe = host.subscribe(publishCurrent);
     return () => {
+      if (activeHost.current === host) activeHost.current = undefined;
+      appliedSeq.current = ++publishSeq.current;
+      setPresented(undefined);
+      unsubscribe();
       removeHandler();
       void publishToolbar(host, null).catch((error: unknown) => notifyError(`Unable to clear the native toolbar: ${String(error)}`));
     };
-  }, [host, notifyError]);
+  }, [host, notifyError, publishCurrent]);
 
   useEffect(() => {
-    if (!host) return;
-    let disposed = false;
-    let generation = 0;
-    const publish = () => {
-      if (window.webappNativeToolbar !== host) {
-        refreshHost();
-        return;
-      }
-      const request = ++generation;
-      const published = currentSnapshot.current;
-      void publishToolbar(host, published).then((supported) => {
-        if (!disposed && request === generation) {
-          setPresented(supported ? {
-            host,
-            scope: published.scope,
-            primaryIds: new Set(published.primary.map((item) => item.id)),
-          } : undefined);
-        }
-      }).catch((error: unknown) => {
-        if (!disposed && request === generation) {
-          setPresented(undefined);
-          notifyError(`Unable to present the native toolbar: ${String(error)}`);
-        }
-      });
-    };
-    const unsubscribe = host.subscribe(publish);
-    publish();
-    return () => { disposed = true; unsubscribe(); };
-  }, [host, serialized, notifyError]);
+    publishCurrent();
+  }, [publishCurrent, serialized]);
 
   return { active, primaryPresented };
 }
