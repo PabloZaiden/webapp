@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { hasBlockingOverlay } from "./overlay";
 import { canFadeScreen } from "./screen-fade";
 import type { WebAppRoute } from "./sidebar/types";
 
@@ -93,8 +94,8 @@ export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTra
       currentView.current = nextRoute.view;
       setRoute(nextRoute);
     };
-    // A document snapshot would paint over the closing mobile drawer.
-    if (!scope || categoryChange || scope.closest(".sidebar-open") || !canFadeScreen() || !supportsViewTransitions()) {
+    // A document snapshot would paint over the closing mobile drawer or mounted overlays.
+    if (!scope || categoryChange || scope.closest(".sidebar-open") || hasBlockingOverlay() || !canFadeScreen() || !supportsViewTransitions()) {
       commit();
       return;
     }
