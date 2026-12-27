@@ -109,7 +109,11 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   const host = typeof window === "undefined" ? undefined : window.webappNativeToolbar;
   const scope = useMemo(() => host ? crypto.randomUUID() : "", [host, routeKey]);
   const { error: notifyError } = useToast();
-  const [presented, setPresented] = useState<{ scope: string; primaryIds: ReadonlySet<string> }>();
+  const [presented, setPresented] = useState<{
+    host: NativeToolbarHost;
+    scope: string;
+    primaryIds: ReadonlySet<string>;
+  }>();
   const [, refreshHost] = useReducer((version: number) => version + 1, 0);
   const blocked = useBlockingOverlay(actions.sidebarRef);
   const pageBlocked = useBlockingOverlay();
@@ -119,8 +123,9 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
   const sidebar = block(actions.sidebar, blocked);
   const primary = block(actions.primary, pageBlocked);
   const menu = block(actions.menu, pageBlocked);
-  const active = host !== undefined && presented?.scope === scope;
+  const active = host !== undefined && presented?.host === host;
   const primaryPresented = active
+    && presented.scope === scope
     && primary.length > 0
     && primary.every((item) => presented.primaryIds.has(item.id));
   const registry = useRef({ scope, items: new Map<string, NativeToolbarAction>() });
@@ -167,6 +172,7 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
       void publishToolbar(host, published).then((supported) => {
         if (!disposed && request === generation) {
           setPresented(supported ? {
+            host,
             scope: published.scope,
             primaryIds: new Set(published.primary.map((item) => item.id)),
           } : undefined);
