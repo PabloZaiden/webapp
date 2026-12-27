@@ -200,6 +200,8 @@ export function useNativeToolbar(routeKey: string, theme: ThemePreference, actio
     const unsubscribe = host.subscribe(publishCurrent);
     return () => {
       if (activeHost.current === host) activeHost.current = undefined;
+      appliedSeq.current = ++publishSeq.current;
+      setPresented(undefined);
       unsubscribe();
       removeHandler();
       void publishToolbar(host, null).catch((error: unknown) => notifyError(`Unable to clear the native toolbar: ${String(error)}`));
