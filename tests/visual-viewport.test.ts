@@ -43,12 +43,15 @@ import { Page, WebAppRoot, renderWebApp, type WebAppRoute } from "@pablozaiden/w
 
 declare global {
   interface Window {
+    __fullHeight: number;
     __emitViewportState: (state: { innerHeight: number; viewportHeight: number; offsetTop: number; event: "resize" | "scroll" }) => void;
   }
 }
 
-let simulatedInnerHeight = 874;
-let simulatedViewportHeight = 874;
+const fullHeight = Math.max(window.innerHeight, document.documentElement.clientHeight);
+window.__fullHeight = fullHeight;
+let simulatedInnerHeight = fullHeight;
+let simulatedViewportHeight = fullHeight;
 let simulatedOffsetTop = 0;
 const listeners = { resize: new Set<() => void>(), scroll: new Set<() => void>() };
 
@@ -59,7 +62,7 @@ Object.defineProperty(window, "innerHeight", {
 
 Object.defineProperty(document.documentElement, "clientHeight", {
   configurable: true,
-  get: () => 874,
+  get: () => fullHeight,
 });
 
 Object.defineProperty(window, "visualViewport", {
@@ -138,7 +141,7 @@ renderWebApp(
     });
 
     const backend = resolveWebViewBackend();
-    webview = new Bun.WebView({ width: 390, height: 874, ...(backend ? { backend } : {}) });
+    webview = new Bun.WebView({ width: 390, height: 700, ...(backend ? { backend } : {}) });
     await webview.navigate(`http://127.0.0.1:${server.port}/#/chat`);
 
     async function waitFor<T>(expression: string, timeoutMs = 4_000): Promise<T> {
@@ -172,40 +175,44 @@ renderWebApp(
     await waitFor<boolean>(`Boolean(document.getElementById("composer"))`);
     await nextTwoFrames();
 
-    // Initially, the bottom-anchored composer sits near the bottom of the 874px viewport.
+    const fullHeight = await webview.evaluate(`window.__fullHeight`) as number;
+    const keyboardViewportHeight = Math.round(fullHeight * 0.6);
+    const scrollOffset = fullHeight - keyboardViewportHeight;
+
+    // Initially, the bottom-anchored composer sits near the bottom of the full viewport.
     const initial = await readComposerGeometry();
-    expect(initial.bottom).toBeGreaterThan(800);
-    expect(initial.bottom).toBeLessThanOrEqual(874);
+    expect(initial.bottom).toBeGreaterThan(keyboardViewportHeight + 100);
+    expect(initial.bottom).toBeLessThanOrEqual(fullHeight);
 
     // Focus composer and simulate iOS WebKit reporting innerHeight === visualViewport.height during keyboard scroll.
     await webview.click("#composer");
-    await webview.evaluate(`window.__emitViewportState({ innerHeight: 546, viewportHeight: 546, offsetTop: 328, event: "resize" })`);
+    await webview.evaluate(`window.__emitViewportState({ innerHeight: ${keyboardViewportHeight}, viewportHeight: ${keyboardViewportHeight}, offsetTop: ${scrollOffset}, event: "resize" })`);
     const movedAboveKeyboard = await waitFor<boolean>(`(() => {
       const rect = document.getElementById("composer")?.getBoundingClientRect();
-      return Boolean(rect && rect.top >= 0 && rect.bottom <= 546);
+      return Boolean(rect && rect.top >= 0 && rect.bottom <= ${keyboardViewportHeight});
     })()`);
     expect(movedAboveKeyboard).toBe(true);
 
-    // Subsequent vv.scroll with scrollTop reset to 0 while innerHeight still lags at 546 must keep the composer above the keyboard.
-    await webview.evaluate(`window.__emitViewportState({ innerHeight: 546, viewportHeight: 546, offsetTop: 0, event: "scroll" })`);
+    // Subsequent vv.scroll with scrollTop reset to 0 while innerHeight still lags at keyboardViewportHeight must keep the composer above the keyboard.
+    await webview.evaluate(`window.__emitViewportState({ innerHeight: ${keyboardViewportHeight}, viewportHeight: ${keyboardViewportHeight}, offsetTop: 0, event: "scroll" })`);
     await nextTwoFrames();
     const afterScroll = await readComposerGeometry();
     expect(afterScroll.top).toBeGreaterThanOrEqual(0);
-    expect(afterScroll.bottom).toBeLessThanOrEqual(546);
+    expect(afterScroll.bottom).toBeLessThanOrEqual(keyboardViewportHeight);
     expect(afterScroll.hitComposer).toBe(true);
 
     await webview.type("Hello");
     const typedValue = await webview.evaluate(`document.getElementById("composer")?.value ?? ""`);
     expect(typedValue).toBe("Hello");
 
-    // Dismiss keyboard and verify the composer returns to the bottom of the full 874px viewport.
+    // Dismiss keyboard and verify the composer returns to the bottom of the full viewport.
     await webview.evaluate(`(() => {
       document.getElementById("composer")?.blur();
-      window.__emitViewportState({ innerHeight: 874, viewportHeight: 874, offsetTop: 0, event: "resize" });
+      window.__emitViewportState({ innerHeight: ${fullHeight}, viewportHeight: ${fullHeight}, offsetTop: 0, event: "resize" });
     })()`);
     const restoredToBottom = await waitFor<boolean>(`(() => {
       const rect = document.getElementById("composer")?.getBoundingClientRect();
-      return Boolean(rect && rect.bottom > 800 && rect.bottom <= 874);
+      return Boolean(rect && rect.bottom > ${keyboardViewportHeight + 100} && rect.bottom <= ${fullHeight});
     })()`);
     expect(restoredToBottom).toBe(true);
   } finally {
