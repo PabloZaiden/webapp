@@ -685,6 +685,7 @@ export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  titleContent?: ReactNode;
   description?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
@@ -704,6 +705,7 @@ export function Modal({
   isOpen,
   onClose,
   title,
+  titleContent,
   description,
   children,
   footer,
@@ -727,6 +729,7 @@ export function Modal({
   });
   const titleId = useId();
   const descriptionId = useId();
+  const hasTitleContent = titleContent !== undefined && titleContent !== null;
 
   useDialogKeyboardShortcuts({
     dialogRef: modalRef,
@@ -758,13 +761,14 @@ export function Modal({
         inert={!isOpen}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-label={hasTitleContent ? title : undefined}
+        aria-labelledby={hasTitleContent ? undefined : titleId}
         aria-describedby={description ? descriptionId : undefined}
       >
         <DialogContents open={isOpen}>
           <div className="wapp-modal-header">
             <div className="wapp-modal-title-block">
-              <h2 id={titleId}>{title}</h2>
+              {hasTitleContent ? titleContent : <h2 id={titleId}>{title}</h2>}
               {description ? <p id={descriptionId}>{description}</p> : null}
             </div>
             {showCloseButton ? (
