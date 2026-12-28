@@ -314,8 +314,9 @@ renderer; shortcuts without a current source are not displayed.
 When a row needs a rich subtitle or secondary metadata, return
 `SidebarItemContent` from its `render` callback. It preserves the standard
 title and badge; `itemLayout: "subtitle-above-title"` places the metadata
-below the title. Supply the content rather than styling the sidebar's
-internal grid.
+below the title, and `badgePrefix` renders an inline adornment immediately
+before the badge in the same trailing status slot. Supply the content rather
+than styling the sidebar's internal grid.
 
 To display the same actionable row outside the sidebar tree, wrap the same
 content in `SidebarItemButton` with the node's `itemLayout`. The caller owns
