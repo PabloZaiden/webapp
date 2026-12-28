@@ -29,7 +29,7 @@ describe("getLayoutViewportHeight", () => {
   });
 });
 
-test("useMobileViewportHeight keeps --wapp-viewport-height set during iOS WebKit innerHeight shrinkage", async () => {
+test("mobile shell keeps a focused bottom composer visible and interactive during iOS WebKit innerHeight shrinkage", async () => {
   const directory = resolve(".cache/tests", `visual-viewport-${crypto.randomUUID()}`);
   const fixture = join(directory, "input");
   const output = join(directory, "public");
@@ -37,6 +37,7 @@ test("useMobileViewportHeight keeps --wapp-viewport-height set during iOS WebKit
   let webview: Bun.WebView | undefined;
   try {
     await Bun.write(join(fixture, "main.tsx"), `
+import { useState } from "react";
 import "@pablozaiden/webapp/web/styles.css";
 import { Page, WebAppRoot, renderWebApp, type WebAppRoute } from "@pablozaiden/webapp/web";
 
@@ -86,9 +87,22 @@ window.__emitViewportState = ({ innerHeight, viewportHeight, offsetTop, event })
 };
 
 function ChatPage() {
+  const [draft, setDraft] = useState("");
   return (
     <Page layout="full">
-      <textarea id="composer" placeholder="Write a message" />
+      <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div style={{ flex: 1 }}>Messages</div>
+        <div style={{ padding: "8px" }}>
+          <textarea
+            id="composer"
+            aria-label="Message composer"
+            placeholder="Write a message"
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            style={{ width: "100%", height: "56px", boxSizing: "border-box" }}
+          />
+        </div>
+      </div>
     </Page>
   );
 }
@@ -141,35 +155,59 @@ renderWebApp(
       throw new Error(`Timed out waiting for condition: ${expression}\nDebug: ${JSON.stringify(debug)}`);
     }
 
+    async function nextTwoFrames(): Promise<void> {
+      await webview!.evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))`);
+    }
+
+    async function readComposerGeometry(): Promise<{ top: number; bottom: number; hitComposer: boolean }> {
+      return await webview!.evaluate(`(() => {
+        const el = document.getElementById("composer");
+        if (!el) return { top: -1, bottom: -1, hitComposer: false };
+        const rect = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+        return { top: rect.top, bottom: rect.bottom, hitComposer: hit === el };
+      })()`) as { top: number; bottom: number; hitComposer: boolean };
+    }
+
     await waitFor<boolean>(`Boolean(document.getElementById("composer"))`);
+    await nextTwoFrames();
 
-    // Focus composer and simulate iOS WebKit reporting innerHeight === visualViewport.height during keyboard scroll
-    await webview.evaluate(`(() => {
-      document.getElementById("composer")?.focus();
-      window.__emitViewportState({ innerHeight: 546, viewportHeight: 546, offsetTop: 328, event: "resize" });
+    // Initially, the bottom-anchored composer sits near the bottom of the 874px viewport.
+    const initial = await readComposerGeometry();
+    expect(initial.bottom).toBeGreaterThan(800);
+    expect(initial.bottom).toBeLessThanOrEqual(874);
+
+    // Focus composer and simulate iOS WebKit reporting innerHeight === visualViewport.height during keyboard scroll.
+    await webview.click("#composer");
+    await webview.evaluate(`window.__emitViewportState({ innerHeight: 546, viewportHeight: 546, offsetTop: 328, event: "resize" })`);
+    const movedAboveKeyboard = await waitFor<boolean>(`(() => {
+      const rect = document.getElementById("composer")?.getBoundingClientRect();
+      return Boolean(rect && rect.top >= 0 && rect.bottom <= 546);
     })()`);
-    const afterResize = await waitFor<string>(
-      `document.documentElement.style.getPropertyValue("--wapp-viewport-height") || null`,
-    );
-    expect(afterResize).toBe("546px");
+    expect(movedAboveKeyboard).toBe(true);
 
-    // Subsequent vv.scroll with scrollTop reset to 0 while innerHeight still lags at 546 must NOT clear --wapp-viewport-height
+    // Subsequent vv.scroll with scrollTop reset to 0 while innerHeight still lags at 546 must keep the composer above the keyboard.
     await webview.evaluate(`window.__emitViewportState({ innerHeight: 546, viewportHeight: 546, offsetTop: 0, event: "scroll" })`);
-    await Bun.sleep(60);
-    const afterScroll = await webview.evaluate(
-      `document.documentElement.style.getPropertyValue("--wapp-viewport-height")`,
-    );
-    expect(afterScroll).toBe("546px");
+    await nextTwoFrames();
+    const afterScroll = await readComposerGeometry();
+    expect(afterScroll.top).toBeGreaterThanOrEqual(0);
+    expect(afterScroll.bottom).toBeLessThanOrEqual(546);
+    expect(afterScroll.hitComposer).toBe(true);
 
-    // Dismiss keyboard and verify --wapp-viewport-height clears back to 100dvh
+    await webview.type("Hello");
+    const typedValue = await webview.evaluate(`document.getElementById("composer")?.value ?? ""`);
+    expect(typedValue).toBe("Hello");
+
+    // Dismiss keyboard and verify the composer returns to the bottom of the full 874px viewport.
     await webview.evaluate(`(() => {
       document.getElementById("composer")?.blur();
       window.__emitViewportState({ innerHeight: 874, viewportHeight: 874, offsetTop: 0, event: "resize" });
     })()`);
-    const cleared = await waitFor<boolean>(
-      `document.documentElement.style.getPropertyValue("--wapp-viewport-height") === ""`,
-    );
-    expect(cleared).toBe(true);
+    const restoredToBottom = await waitFor<boolean>(`(() => {
+      const rect = document.getElementById("composer")?.getBoundingClientRect();
+      return Boolean(rect && rect.bottom > 800 && rect.bottom <= 874);
+    })()`);
+    expect(restoredToBottom).toBe(true);
   } finally {
     webview?.close();
     await server?.stop(true);
