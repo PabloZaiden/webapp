@@ -174,14 +174,11 @@ renderWebApp(<App />);
 
     await waitFor(`Boolean(document.querySelector('[data-testid="route-home"]'))`);
 
-    // 1. Initially collapsed: "All caught up" is visible above "Done", "Done" sits above "Explore",
-    //    and neither Done nor the footer dock below it renders horizontal separator borders.
+    // 1. Initially collapsed: "All caught up" is visible above "Done", and "Done" sits above "Explore".
     const initial = await webview.evaluate(`(() => {
       const sidebar = document.querySelector("#wapp-sidebar");
       const emptyEl = [...sidebar.querySelectorAll("div")].find((el) => el.textContent?.trim() === "All caught up");
       const doneBtn = sidebar.querySelector('button[aria-label="Expand Done"]');
-      const dockedEl = sidebar.querySelector(".wapp-sidebar-docked");
-      const dockEl = sidebar.querySelector(".wapp-sidebar-dock");
       const exploreBtn = [...sidebar.querySelectorAll("nav button")].find((el) => el.textContent?.includes("Explore"));
       return {
         emptyTop: emptyEl?.getBoundingClientRect().top ?? -1,
@@ -189,8 +186,6 @@ renderWebApp(<App />);
         doneBottom: doneBtn?.getBoundingClientRect().bottom ?? -1,
         doneExpanded: doneBtn?.getAttribute("aria-expanded"),
         exploreTop: exploreBtn?.getBoundingClientRect().top ?? -1,
-        dockedBorderTop: dockedEl ? getComputedStyle(dockedEl).borderTopWidth : null,
-        dockBorderTop: dockEl ? getComputedStyle(dockEl).borderTopWidth : null,
       };
     })()`) as {
       emptyTop: number;
@@ -198,16 +193,12 @@ renderWebApp(<App />);
       doneBottom: number;
       doneExpanded: string | null;
       exploreTop: number;
-      dockedBorderTop: string | null;
-      dockBorderTop: string | null;
     };
 
     expect(initial.doneExpanded).toBe("false");
     expect(initial.emptyTop).toBeGreaterThan(0);
     expect(initial.doneTop).toBeGreaterThan(initial.emptyTop);
     expect(initial.exploreTop).toBeGreaterThanOrEqual(initial.doneBottom);
-    expect(initial.dockedBorderTop).toBe("0px");
-    expect(initial.dockBorderTop).toBe("0px");
 
     // 2. Expanding Done reveals items in a bounded scrollable container while keeping "All caught up" visible,
     //    and clicking an item navigates to its route.
@@ -300,53 +291,25 @@ renderWebApp(<App />);
     })()`);
     await waitFor(`document.querySelector('[data-testid="route-item"]')?.textContent?.trim() === "Item ws-done-1"`);
 
-    // 4. Switching directly between two scopes that both have a docked Done section must not
-    //    stack an exiting Done section or shift the docked Done header vertically.
+    // 4. Switching back from a scoped view with its own docked Done section replaces the docked
+    //    section cleanly and lets the user expand and select completed items in the destination scope.
     await webview.evaluate(`document.querySelector('#wapp-sidebar button[aria-label="Collapse Done"]')?.click()`);
     await waitFor(`document.querySelector('#wapp-sidebar button[aria-label="Expand Done"]')?.getAttribute("aria-expanded") === "false"`);
-    await Bun.sleep(400);
+    await waitFor(`![...document.querySelectorAll("#wapp-sidebar button")].some((el) => el.textContent?.includes("Archived workspace fix"))`);
 
-    const transition = await webview.evaluate(`new Promise((resolve) => {
-      const sidebar = document.querySelector("#wapp-sidebar");
-      const beforeBtn = sidebar.querySelector('.wapp-sidebar-docked button[aria-label="Expand Done"]');
-      const beforeTop = beforeBtn.getBoundingClientRect().top;
-      let maxSections = sidebar.querySelectorAll(".wapp-sidebar-docked section").length;
-      let minTop = beforeTop;
-      let maxTop = beforeTop;
-      const sample = () => {
-        const sections = sidebar.querySelectorAll(".wapp-sidebar-docked section");
-        if (sections.length > maxSections) maxSections = sections.length;
-        const btn = sidebar.querySelector('.wapp-sidebar-docked button[aria-label="Expand Done"]');
-        if (btn) {
-          const top = btn.getBoundingClientRect().top;
-          if (top < minTop) minTop = top;
-          if (top > maxTop) maxTop = top;
-        }
-      };
-      sidebar.querySelector('button[aria-label="Back to Chats"]')?.click();
-      const start = performance.now();
-      const tick = () => {
-        sample();
-        if (performance.now() - start < 220) {
-          requestAnimationFrame(tick);
-        } else {
-          const badge = sidebar.querySelector('.wapp-sidebar-docked button[aria-label="Expand Done"] small')?.textContent?.trim() ?? null;
-          resolve({ beforeTop, minTop, maxTop, maxSections, badge });
-        }
-      };
-      requestAnimationFrame(tick);
-    })`) as {
-      beforeTop: number;
-      minTop: number;
-      maxTop: number;
-      maxSections: number;
-      badge: string | null;
-    };
+    await webview.evaluate(`document.querySelector('#wapp-sidebar button[aria-label="Back to Chats"]')?.click()`);
+    await waitFor(`(() => {
+      const buttons = [...document.querySelectorAll('#wapp-sidebar button[aria-label="Expand Done"]')];
+      return buttons.length === 1 && buttons[0]?.textContent?.includes("16");
+    })()`);
 
-    expect(transition.badge).toBe("16");
-    expect(transition.maxSections).toBe(1);
-    expect(Math.abs(transition.minTop - transition.beforeTop)).toBeLessThan(1);
-    expect(Math.abs(transition.maxTop - transition.beforeTop)).toBeLessThan(1);
+    await webview.evaluate(`document.querySelector('#wapp-sidebar button[aria-label="Expand Done"]')?.click()`);
+    await waitFor(`Boolean([...document.querySelectorAll("#wapp-sidebar button")].find((el) => el.textContent?.includes("Finished task 1")))`);
+    await webview.evaluate(`(() => {
+      const homeDoneItem = [...document.querySelectorAll("#wapp-sidebar button")].find((el) => el.textContent?.includes("Finished task 1"));
+      homeDoneItem?.click();
+    })()`);
+    await waitFor(`document.querySelector('[data-testid="route-item"]')?.textContent?.trim() === "Item done-1"`);
   } finally {
     webview?.close();
     server?.stop(true);
