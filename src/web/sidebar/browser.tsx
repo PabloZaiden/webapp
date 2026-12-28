@@ -95,19 +95,42 @@ function Chevron() {
   return <svg className="wapp-svg wapp-chevron" aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></svg>;
 }
 
+export function splitDockedSidebarNodes(nodes: SidebarNode[], searchActive: boolean): {
+  scrollNodes: SidebarNode[];
+  dockedNodes: SidebarNode[];
+} {
+  if (searchActive) {
+    return { scrollNodes: nodes, dockedNodes: [] };
+  }
+  const scrollNodes: SidebarNode[] = [];
+  const dockedNodes: SidebarNode[] = [];
+  for (const node of nodes) {
+    if (node.type === "section" && node.dock === "bottom" && !node.destination) {
+      dockedNodes.push(node);
+    } else {
+      scrollNodes.push(node);
+    }
+  }
+  return { scrollNodes, dockedNodes };
+}
+
 export function SidebarBrowser({
   sidebarNavigation: navigation, sidebarHomeTitle = "Home", sidebarFooterAction: action,
   pins, pinTitle, pinEditor, search, searchField, runAction, bottom, status, visible, ...tree
 }: BrowserProps) {
   const { panel, setPanel, showSection, searchSummary } = navigation;
   const scroll = useRef<HTMLDivElement>(null);
+  const docked = useRef<HTMLDivElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   const pinTrigger = useRef<HTMLButtonElement>(null);
   const exploreTrigger = useRef<HTMLButtonElement>(null);
   const homeScroll = useRef(0);
   const scopeScroll = useRef(0);
+  const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
   const scope = navigation.scopeId;
+  const routeKey = routeToHash(tree.route);
   const home = !scope && !tree.searchActive;
+  const { scrollNodes, dockedNodes } = splitDockedSidebarNodes(tree.nodes, tree.searchActive);
   const shortcuts = pins.filter((node) => node.pinIcon != null && !node.onActivate)
     .sort((a, b) => Number(!!b.pinPriority) - Number(!!a.pinPriority)).slice(0, 6);
   const overflow = pins.length - shortcuts.length;
@@ -115,6 +138,7 @@ export function SidebarBrowser({
   const explore = navigation.explore;
   const hasFooter = explore.length > 0 || action;
 
+  useEffect(() => setOpenSwipeId(null), [routeKey, tree.searchActive, scope]);
   useLayoutEffect(() => setPanel(null), [search, scope, visible, setPanel]);
   useLayoutEffect(() => {
     if ((panel === "explore" && !explore.length) || (panel === "pins" && !pinEditor)) setPanel(null);
@@ -195,7 +219,7 @@ export function SidebarBrowser({
           {tree.searchActive && !tree.nodes.length ? (
             <div className="wapp-sidebar-empty">No results</div>
           ) : <MenuOwner.Provider value={scroll}>
-            <SidebarTree {...tree} showSection={showSection}
+            <SidebarTree {...tree} nodes={scrollNodes} openSwipeId={openSwipeId} onOpenSwipeIdChange={setOpenSwipeId} showSection={showSection}
               back={scope && !tree.searchActive && <button type="button" className="wapp-sidebar-back"
                 aria-label={`Back to ${sidebarHomeTitle}`} onClick={() => showSection(null)}><Chevron /></button>} />
           </MenuOwner.Provider>}
@@ -204,6 +228,11 @@ export function SidebarBrowser({
           </button>}
         </div>
       </div>
+      {dockedNodes.length > 0 && <div ref={docked} className="wapp-sidebar-docked">
+        <MenuOwner.Provider value={docked}>
+          <SidebarTree {...tree} nodes={dockedNodes} openSwipeId={openSwipeId} onOpenSwipeIdChange={setOpenSwipeId} showSection={showSection} />
+        </MenuOwner.Provider>
+      </div>}
       {bottom}
       {panel && <div key={panel} ref={popover} tabIndex={-1} role="region" aria-label={panel === "pins" ? pinTitle : "Explore"}
         className={`wapp-sidebar-popover wapp-sidebar-${panel}`}>

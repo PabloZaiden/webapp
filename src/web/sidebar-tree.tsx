@@ -20,6 +20,8 @@ export type SidebarTreeProps = {
   pinned?: boolean;
   level?: number;
   parentKind?: SidebarTreeParentKind;
+  openSwipeId?: string | null;
+  onOpenSwipeIdChange?: (id: string | null) => void;
 };
 
 function sidebarIndentStyle(level: number, parentKind: SidebarTreeParentKind): { marginLeft?: string } | undefined {
@@ -32,9 +34,14 @@ function sidebarIndentStyle(level: number, parentKind: SidebarTreeParentKind): {
 }
 
 export function SidebarTree(props: SidebarTreeProps) {
-  const [openSwipeId, setOpenSwipeId] = useState<string | null>(null);
+  const [uncontrolledOpenSwipeId, setUncontrolledOpenSwipeId] = useState<string | null>(null);
+  const controlled = props.onOpenSwipeIdChange !== undefined;
+  const openSwipeId = controlled ? (props.openSwipeId ?? null) : uncontrolledOpenSwipeId;
+  const setOpenSwipeId = controlled ? props.onOpenSwipeIdChange! : setUncontrolledOpenSwipeId;
   const routeKey = routeToHash(props.route);
-  useEffect(() => setOpenSwipeId(null), [routeKey, props.searchActive]);
+  useEffect(() => {
+    if (!controlled) setUncontrolledOpenSwipeId(null);
+  }, [controlled, routeKey, props.searchActive]);
   return <SidebarTreeLevel {...props} openSwipeId={openSwipeId} setOpenSwipeId={setOpenSwipeId} />;
 }
 
