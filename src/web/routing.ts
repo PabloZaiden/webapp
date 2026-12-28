@@ -81,21 +81,66 @@ function parseRoute(defaultRoute: WebAppRoute): WebAppRoute {
   return { view: view.replace(/^\//, ""), ...params };
 }
 
+function scheduleAfterPaint(callback: () => void): () => void {
+  if (
+    typeof window === "undefined"
+    || typeof window.requestAnimationFrame !== "function"
+    || (typeof document !== "undefined" && document.visibilityState === "hidden")
+  ) {
+    callback();
+    return () => {};
+  }
+  let frameId: number | null = null;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  let cancelled = false;
+  // Let the browser paint the immediate sidebar selection update before
+  // starting any view-transition snapshot or heavy route mount/unmount.
+  frameId = window.requestAnimationFrame(() => {
+    frameId = null;
+    if (cancelled) return;
+    timerId = setTimeout(() => {
+      timerId = null;
+      if (!cancelled) callback();
+    }, 0);
+  });
+  return () => {
+    cancelled = true;
+    if (frameId !== null) window.cancelAnimationFrame(frameId);
+    if (timerId !== null) clearTimeout(timerId);
+  };
+}
+
 export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTransitionScopeRef) {
   const [route, setRoute] = useState(() => parseRoute(defaultRoute));
+  const [selectedRoute, setSelectedRoute] = useState(route);
   const committedHash = useRef(window.location.hash);
+  const committedRouteHash = useRef(routeToHash(route));
   const activeTransition = useRef<AbortController | null>(null);
+  const pendingCommit = useRef<(() => void) | null>(null);
   const currentView = useRef(route.view);
-  const commitRoute = useCallback((nextRoute: WebAppRoute) => {
+  const commitRoute = useCallback((nextRoute: WebAppRoute, options?: { skipTransition?: boolean }) => {
     activeTransition.current?.abort();
+    const nextHash = routeToHash(nextRoute);
+    if (committedRouteHash.current === nextHash) {
+      return;
+    }
     const scope = transitionScopeRef?.current;
     const categoryChange = currentView.current === "settings" && nextRoute.view === "settings";
     const commit = () => {
+      committedRouteHash.current = nextHash;
       currentView.current = nextRoute.view;
       setRoute(nextRoute);
     };
     // A document snapshot would paint over the closing mobile drawer or mounted overlays.
-    if (!scope || categoryChange || scope.closest(".sidebar-open") || hasBlockingOverlay() || !canFadeScreen() || !supportsViewTransitions()) {
+    if (
+      !scope
+      || options?.skipTransition
+      || categoryChange
+      || scope.closest(".sidebar-open")
+      || hasBlockingOverlay()
+      || !canFadeScreen()
+      || !supportsViewTransitions()
+    ) {
       commit();
       return;
     }
@@ -138,17 +183,31 @@ export function useRoute(defaultRoute: WebAppRoute, transitionScopeRef?: ViewTra
         return;
       }
       committedHash.current = hash;
-      commitRoute(parseRoute(defaultRoute));
+      pendingCommit.current?.();
+      pendingCommit.current = null;
+      activeTransition.current?.abort();
+      const nextRoute = parseRoute(defaultRoute);
+      const scope = transitionScopeRef?.current;
+      const skipTransition = Boolean(scope?.closest(".sidebar-open") || hasBlockingOverlay());
+      setSelectedRoute(nextRoute);
+      pendingCommit.current = scheduleAfterPaint(() => {
+        pendingCommit.current = null;
+        commitRoute(nextRoute, { skipTransition });
+      });
     };
     window.addEventListener("hashchange", listener);
     return () => window.removeEventListener("hashchange", listener);
-  }, [commitRoute, defaultRoute]);
+  }, [commitRoute, defaultRoute, transitionScopeRef]);
 
-  useEffect(() => () => activeTransition.current?.abort(), []);
+  useEffect(() => () => {
+    pendingCommit.current?.();
+    pendingCommit.current = null;
+    activeTransition.current?.abort();
+  }, []);
 
   const navigate = useCallback((next: WebAppRoute, onCommit?: () => void) => {
     return replaceHashRoute(routeToHash(next), onCommit);
   }, []);
 
-  return { route, navigate };
+  return { route, selectedRoute, navigate };
 }
