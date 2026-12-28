@@ -290,6 +290,26 @@ renderWebApp(<App />);
       wsDoneItem?.click();
     })()`);
     await waitFor(`document.querySelector('[data-testid="route-item"]')?.textContent?.trim() === "Item ws-done-1"`);
+
+    // 4. Switching back from a scoped view with its own docked Done section replaces the docked
+    //    section cleanly and lets the user expand and select completed items in the destination scope.
+    await webview.evaluate(`document.querySelector('#wapp-sidebar button[aria-label="Collapse Done"]')?.click()`);
+    await waitFor(`document.querySelector('#wapp-sidebar button[aria-label="Expand Done"]')?.getAttribute("aria-expanded") === "false"`);
+    await waitFor(`![...document.querySelectorAll("#wapp-sidebar button")].some((el) => el.textContent?.includes("Archived workspace fix"))`);
+
+    await webview.evaluate(`document.querySelector('#wapp-sidebar button[aria-label="Back to Chats"]')?.click()`);
+    await waitFor(`(() => {
+      const buttons = [...document.querySelectorAll('#wapp-sidebar button[aria-label="Expand Done"]')];
+      return buttons.length === 1 && buttons[0]?.textContent?.includes("16");
+    })()`);
+
+    await webview.evaluate(`document.querySelector('#wapp-sidebar button[aria-label="Expand Done"]')?.click()`);
+    await waitFor(`Boolean([...document.querySelectorAll("#wapp-sidebar button")].find((el) => el.textContent?.includes("Finished task 1")))`);
+    await webview.evaluate(`(() => {
+      const homeDoneItem = [...document.querySelectorAll("#wapp-sidebar button")].find((el) => el.textContent?.includes("Finished task 1"));
+      homeDoneItem?.click();
+    })()`);
+    await waitFor(`document.querySelector('[data-testid="route-item"]')?.textContent?.trim() === "Item done-1"`);
   } finally {
     webview?.close();
     server?.stop(true);

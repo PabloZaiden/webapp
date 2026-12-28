@@ -230,7 +230,7 @@ export function SidebarBrowser({
       </div>
       {dockedNodes.length > 0 && <div ref={docked} className="wapp-sidebar-docked">
         <MenuOwner.Provider value={docked}>
-          <SidebarTree {...tree} nodes={dockedNodes} openSwipeId={openSwipeId} onOpenSwipeIdChange={setOpenSwipeId} showSection={showSection} />
+          <SidebarTree key={`section:${scope ?? ""}`} {...tree} nodes={dockedNodes} openSwipeId={openSwipeId} onOpenSwipeIdChange={setOpenSwipeId} showSection={showSection} />
         </MenuOwner.Provider>
       </div>}
       {bottom}

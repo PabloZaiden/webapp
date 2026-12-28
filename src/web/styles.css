@@ -416,7 +416,6 @@ textarea::placeholder {
   flex-direction: column;
   margin: 0 0.625rem;
   padding: 0.25rem 0;
-  border-top: 1px solid var(--wapp-border-soft);
 }
 
 .wapp-sidebar-docked > .wapp-sidebar-tree-level,
@@ -1040,8 +1039,8 @@ textarea::placeholder {
   padding-block: 0.375rem max(0.375rem, var(--wapp-safe-area-bottom));
 }
 
-.wapp-sidebar[data-compact-footer] .wapp-sidebar-body:has(> .wapp-sidebar-docked) + .wapp-sidebar-dock {
-  border-top: 1px solid var(--wapp-border-soft);
+.wapp-sidebar-body:has(> .wapp-sidebar-docked) + .wapp-sidebar-dock {
+  border-top: 0;
 }
 
 .wapp-sidebar[data-compact-footer] > .wapp-sidebar-body:last-child {
