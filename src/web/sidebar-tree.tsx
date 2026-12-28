@@ -52,27 +52,36 @@ export function SidebarItemButton({ itemLayout, active, className, ...props }:
   return <button aria-current={active ? "page" : undefined} {...props} type="button" className={classes} />;
 }
 
-export function SidebarItemContent({ node, subtitle = node.subtitle, metadata, titleIcon }: {
+export function SidebarItemContent({ node, subtitle = node.subtitle, metadata, titleIcon, badgePrefix }: {
   node: SidebarNode;
   subtitle?: ReactNode;
   metadata?: ReactNode;
   titleIcon?: ReactNode;
+  badgePrefix?: ReactNode;
 }) {
   const badgeLabel = node.badge ? formatStatusLabel(node.badge) : "";
   const isTextBadge = node.badgeAppearance === "text";
+  const badge = node.badge ? <Badge
+    variant={node.badgeVariant}
+    appearance={isTextBadge ? "text" : "pill"}
+    className={`wapp-sidebar-badge${isTextBadge ? " wapp-sidebar-badge-text" : ""}`}
+    title={badgeLabel}
+    aria-label={badgeLabel}
+  >{isTextBadge ? badgeLabel : " "}</Badge> : null;
+  const hasBadgePrefix = badgePrefix !== null && badgePrefix !== undefined && typeof badgePrefix !== "boolean" && badgePrefix !== "";
+  const trailing = hasBadgePrefix ? (
+    <span className="wapp-sidebar-badge-group">
+      {badgePrefix}
+      {badge}
+    </span>
+  ) : badge;
   return <>
     <span>
       <strong>{titleIcon && <span className="wapp-sidebar-title-icon">{titleIcon}</span>}{node.title}</strong>
       {subtitle ? <small>{subtitle}</small> : null}
       {metadata ? <span className="wapp-sidebar-item-metadata">{metadata}</span> : null}
     </span>
-    {node.badge ? <Badge
-      variant={node.badgeVariant}
-      appearance={isTextBadge ? "text" : "pill"}
-      className={`wapp-sidebar-badge${isTextBadge ? " wapp-sidebar-badge-text" : ""}`}
-      title={badgeLabel}
-      aria-label={badgeLabel}
-    >{isTextBadge ? badgeLabel : " "}</Badge> : null}
+    {trailing}
   </>;
 }
 
