@@ -98,6 +98,7 @@ export interface AppShellProps extends SidebarBrowserProps {
   headerTitle: ReactNode;
   headerActionLabel: string;
   routeKey: string;
+  routeViewKey: string;
   routeTransitionScopeRef: RefObject<HTMLDivElement | null>;
   view: ReactNode;
 }
@@ -139,6 +140,7 @@ export function AppShell({
   headerTitle,
   headerActionLabel,
   routeKey,
+  routeViewKey,
   routeTransitionScopeRef,
   view,
 }: AppShellProps) {
@@ -191,7 +193,6 @@ export function AppShell({
   const drawerLayerRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement>(null);
   const headerTitleRef = useRef<HTMLHeadingElement>(null);
-  const routeViewKey = route.view === "settings" ? "#/settings" : routeKey;
   const suppressNextContentClickRef = useRef(false);
   const drawerOpen = isMobile && sidebarOpen;
   useInertElement(sidebarRef, !drawerOpen && (isMobile || sidebarCollapsed));
@@ -265,7 +266,7 @@ export function AppShell({
       {
         id: "sidebar:home", label: appName, imageURL: nativeAppIcon,
         systemImage: nativeAppIcon ? undefined : "house",
-        disabled: false, active: routeToHash(route) === routeToHash(homeRoute), busy: false, destructive: false,
+        disabled: false, active: routeKey === routeToHash(homeRoute), busy: false, destructive: false,
         invoke: navigateHome,
       },
       ...topActions.map((action, index) => ({
@@ -276,7 +277,7 @@ export function AppShell({
       })),
       {
         id: "sidebar:settings", label: "Open settings", systemImage: "gearshape",
-        disabled: false, active: route.view === "settings", busy: false, destructive: false,
+        disabled: false, active: routeViewKey === "#/settings", busy: false, destructive: false,
         invoke: () => navigateFromSidebar({ view: "settings" }),
       },
       {

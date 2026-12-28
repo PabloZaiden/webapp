@@ -91,7 +91,7 @@ function WebAppRootContent({
   const isMobile = useMobileBreakpoint();
   useMobileViewportHeight(isMobile);
   const routeTransitionScopeRef = useRef<HTMLDivElement>(null);
-  const { route, navigate } = useRoute(homeRoute, routeTransitionScopeRef);
+  const { route, selectedRoute, navigate } = useRoute(homeRoute, routeTransitionScopeRef);
   const sidebarSearchEnabled = sidebar.search !== false;
   const [search, setSearch] = useState("");
   const sidebarSearchId = useId();
@@ -198,7 +198,7 @@ function WebAppRootContent({
     });
   }, [addPinningAction, allPinnableItems, pinningEnabled, pinningSnapshotReady, sidebarPins.pins]);
   const navigation = useSidebarNavigation({
-    snapshot: baseSnapshot, items: allBaseItems, route, navigate, setSearch,
+    snapshot: baseSnapshot, items: allBaseItems, route: selectedRoute, navigate, setSearch,
     results: sidebarSearchActive ? filteredSnapshot.nodes : undefined,
   });
   const nodes = augmentPinningActions(navigation.nodes, pinningSnapshotReady && filteredSnapshot.ready);
@@ -242,6 +242,45 @@ function WebAppRootContent({
     },
   }), [focusSidebarSearch, openSidebar, navigation.showSection, setSidebarOpen]);
 
+  const effectiveVersion = getWebAppClientVersion() ?? version ?? "";
+  // Keep the mounted route view referentially stable while only selectedRoute
+  // updates for immediate sidebar paint.
+  const view = useMemo<ReactNode>(() => {
+    if (error || !runtime.ready) return null;
+    if (route.view === "settings" && !routes["settings"]) {
+      return <SettingsView appName={appName} version={effectiveVersion} showAppearance={appearance !== false}
+        search={settings?.search} customSections={settings?.sections ?? []} route={route} navigate={navigate} />;
+    }
+    const registeredView = routes[route.view];
+    return typeof registeredView === "function"
+      ? registeredView(route)
+      : registeredView ?? <EmptyState title="Not found" description={`No view registered for ${route.view}.`} />;
+  }, [appName, appearance, effectiveVersion, error, navigate, route, routes, runtime.ready, settings?.search, settings?.sections]);
+
+  const defaultTitle = route.view === "settings" ? "Settings" : route.view === homeRoute.view ? appName : route.view.replace(/-/g, " ");
+  const headerContext = useMemo<HeaderContext>(() => ({ route, defaultTitle }), [route, defaultTitle]);
+  const activeSidebarNode = useMemo(
+    () => allBaseItems.find((node) => routeMatches(node.route, route)),
+    [allBaseItems, route],
+  );
+  const headerActions = useMemo(() => {
+    if (error || !runtime.ready) return { primary: undefined, overflow: [] as ActionMenuItem[] };
+    const activeSidebarActions = activeSidebarNode ? addPinningAction(activeSidebarNode, pinningSnapshotReady).actions ?? [] : [];
+    const configuredHeaderActions = header?.getHeaderActions?.(headerContext) ?? {};
+    return {
+      primary: configuredHeaderActions.primary,
+      overflow: [
+        ...(configuredHeaderActions.overflow ?? []),
+        ...(header?.getActions?.(headerContext) ?? []),
+        ...activeSidebarActions,
+      ],
+    };
+  }, [activeSidebarNode, addPinningAction, error, header, headerContext, pinningSnapshotReady, runtime.ready]);
+  const headerTitle = useMemo(
+    () => error || !runtime.ready ? defaultTitle : header?.renderTitle?.(headerContext) ?? defaultTitle,
+    [defaultTitle, error, header, headerContext, runtime.ready],
+  );
+
   if (error) {
     return <main className="wapp-auth-screen"><Panel title="Unable to load app" description={error.message} actions={<>
       <Button onClick={() => void refresh()}>Retry</Button>
@@ -250,33 +289,9 @@ function WebAppRootContent({
   if (!runtime.ready) {
     return <main className="wapp-auth-screen">Loading...</main>;
   }
-  const effectiveVersion = getWebAppClientVersion() ?? version ?? "";
-  let view: ReactNode;
-  if (route.view === "settings" && !routes["settings"]) {
-    view = <SettingsView appName={appName} version={effectiveVersion} showAppearance={appearance !== false}
-      search={settings?.search} customSections={settings?.sections ?? []} route={route} navigate={navigate} />;
-  } else {
-    const registeredView = routes[route.view];
-    view = typeof registeredView === "function"
-      ? registeredView(route)
-      : registeredView ?? <EmptyState title="Not found" description={`No view registered for ${route.view}.`} />;
-  }
-
-  const defaultTitle = route.view === "settings" ? "Settings" : route.view === homeRoute.view ? appName : route.view.replace(/-/g, " ");
-  const headerContext: HeaderContext = { route, defaultTitle };
-  const activeSidebarNode = allBaseItems.find((node) => routeMatches(node.route, route));
-  const activeSidebarActions = activeSidebarNode ? addPinningAction(activeSidebarNode, pinningSnapshotReady).actions ?? [] : [];
-  const configuredHeaderActions = header?.getHeaderActions?.(headerContext) ?? {};
-  const headerActions = {
-    primary: configuredHeaderActions.primary,
-    overflow: [
-      ...(configuredHeaderActions.overflow ?? []),
-      ...(header?.getActions?.(headerContext) ?? []),
-      ...activeSidebarActions,
-    ],
-  };
-  const headerTitle = header?.renderTitle?.(headerContext) ?? defaultTitle;
   const headerActionLabel = typeof headerTitle === "string" ? headerTitle : defaultTitle;
+  const routeKey = routeToHash(route);
+  const routeViewKey = route.view === "settings" ? "#/settings" : routeKey;
 
   return (
     <HeaderActionsProvider base={headerActions}>
@@ -294,7 +309,7 @@ function WebAppRootContent({
         mainOverlay={mainOverlay}
         mainFooter={mainFooter}
         nodes={nodes}
-        route={route}
+        route={selectedRoute}
         navigate={navigate}
         sidebarSearchEnabled={sidebarSearchEnabled}
         sidebarNavigation={navigation}
@@ -325,7 +340,8 @@ function WebAppRootContent({
         effectiveVersion={effectiveVersion}
         headerTitle={headerTitle}
         headerActionLabel={headerActionLabel}
-        routeKey={routeToHash(route)}
+        routeKey={routeKey}
+        routeViewKey={routeViewKey}
         routeTransitionScopeRef={routeTransitionScopeRef}
         view={view}
       />
