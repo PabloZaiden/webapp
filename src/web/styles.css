@@ -411,7 +411,7 @@ textarea::placeholder {
 .wapp-sidebar-docked {
   flex: 0 1 auto;
   min-height: 0;
-  max-height: 50%;
+  max-height: 80%;
   display: flex;
   flex-direction: column;
   margin: 0 0.625rem;
