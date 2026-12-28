@@ -68,7 +68,8 @@ export function SidebarItemContent({ node, subtitle = node.subtitle, metadata, t
     title={badgeLabel}
     aria-label={badgeLabel}
   >{isTextBadge ? badgeLabel : " "}</Badge> : null;
-  const trailing = badgePrefix ? (
+  const hasBadgePrefix = badgePrefix !== null && badgePrefix !== undefined && typeof badgePrefix !== "boolean" && badgePrefix !== "";
+  const trailing = hasBadgePrefix ? (
     <span className="wapp-sidebar-badge-group">
       {badgePrefix}
       {badge}
