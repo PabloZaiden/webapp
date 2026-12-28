@@ -206,8 +206,9 @@ export function AppShell({
     inertTargets: [mainRef.current],
   });
   const drawerLayerZIndex = drawerOverlay.zIndex ?? 80;
+  const currentRouteHash = () => (typeof window !== "undefined" && window.location.hash) || routeToHash(route);
   const navigateFromSidebar = (nextRoute: WebAppRoute, reason?: "context") => {
-    const selected = routeToHash(nextRoute) === routeToHash(route) || navigate(nextRoute);
+    const selected = routeToHash(nextRoute) === currentRouteHash() || navigate(nextRoute);
     if (selected && reason !== "context") {
       sidebarNavigation.selectRoute(nextRoute);
       closeSidebar();
@@ -231,7 +232,7 @@ export function AppShell({
       sidebarNavigation.resetForHome(homeRoute);
       closeSidebar();
     };
-    if (routeToHash(route) === routeToHash(homeRoute)) commit();
+    if (currentRouteHash() === routeToHash(homeRoute)) commit();
     else navigate(homeRoute, commit);
   };
   const nativeAppIcon = appIconSource && typeof window !== "undefined" && window.webappNativeToolbar

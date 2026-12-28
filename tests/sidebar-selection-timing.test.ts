@@ -25,6 +25,7 @@ import {
   WebAppRoot,
   renderWebApp,
   useEffect,
+  useMemo,
   useState,
   useUnsavedChanges,
 } from "@pablozaiden/webapp/web";
@@ -34,7 +35,9 @@ declare global {
     __viewTransitionCalls: number;
     __homeMounts: number;
     __heavyMounts: number;
+    __headerActionGetterCalls: number;
     __setDirty: (dirty: boolean) => void;
+    __dirty: boolean;
   }
 }
 
@@ -59,6 +62,8 @@ window.matchMedia = ((query: string) => {
 window.__viewTransitionCalls = 0;
 window.__homeMounts = 0;
 window.__heavyMounts = 0;
+window.__headerActionGetterCalls = 0;
+window.__dirty = false;
 if (typeof document.startViewTransition === "function") {
   const original = document.startViewTransition.bind(document);
   document.startViewTransition = ((callback: ViewTransitionUpdateCallback) => {
@@ -85,30 +90,43 @@ function HeavyPage() {
   return <Page><div data-testid="heavy-view">Heavy content</div></Page>;
 }
 
-function OtherPage({ dirty }: { dirty: boolean }) {
-  useUnsavedChanges(dirty, { title: "Unsaved changes", message: "Discard edits?" });
+function OtherPage({ dirty, onDiscard }: { dirty: boolean; onDiscard: () => void }) {
+  useUnsavedChanges(dirty, onDiscard);
   return <Page><div data-testid="other-view">Other content</div></Page>;
 }
+
+const SIDEBAR_NODES = [
+  { id: "home", title: "Home", route: { view: "home" } },
+  { id: "heavy", title: "Heavy", route: { view: "heavy" } },
+  { id: "other", title: "Other", route: { view: "other" } },
+];
+
+const HEADER_CONFIG = {
+  getHeaderActions: () => {
+    window.__headerActionGetterCalls += 1;
+    return {};
+  },
+};
 
 function App() {
   const [dirty, setDirty] = useState(false);
   window.__setDirty = setDirty;
+  window.__dirty = dirty;
+  const routes = useMemo(() => ({
+    home: <HomePage />,
+    heavy: <HeavyPage />,
+    other: <OtherPage dirty={dirty} onDiscard={() => setDirty(false)} />,
+  }), [dirty]);
+  const sidebar = useMemo(() => ({
+    getNodes: () => SIDEBAR_NODES,
+  }), []);
   return (
     <WebAppRoot
       appName="Sidebar Selection Timing Test"
       homeRoute={{ view: "home" }}
-      routes={{
-        home: <HomePage />,
-        heavy: <HeavyPage />,
-        other: <OtherPage dirty={dirty} />,
-      }}
-      sidebar={{
-        getNodes: () => [
-          { id: "home", title: "Home", route: { view: "home" } },
-          { id: "heavy", title: "Heavy", route: { view: "heavy" } },
-          { id: "other", title: "Other", route: { view: "other" } },
-        ],
-      }}
+      routes={routes}
+      header={HEADER_CONFIG}
+      sidebar={sidebar}
     />
   );
 }
@@ -149,10 +167,11 @@ renderWebApp(<App />);
       throw new Error(`Timed out waiting for condition: ${expression}`);
     }
 
-    await waitFor(`Boolean(document.querySelector('[data-testid="home-view"]'))`);
+    await waitFor(`Boolean(document.querySelector('[data-testid="home-view"]')) && !document.querySelector('#wapp-sidebar [role="status"]')`);
 
     // 1. Clicking Heavy updates sidebar selection on the very first animation frame,
-    // before the heavy route mounts.
+    // before the heavy route mounts and without rerunning header action getters.
+    const headerCallsBeforeClick = await webview.evaluate(`window.__headerActionGetterCalls`) as number;
     const firstFrame = await webview.evaluate(`(async () => {
       const findSidebarButton = (label) =>
         [...document.querySelectorAll("#wapp-sidebar button")].find((el) => el.textContent?.trim() === label);
@@ -168,6 +187,7 @@ renderWebApp(<App />);
             homeCurrent: homeBtn?.getAttribute("aria-current"),
             heavyMounted: Boolean(document.querySelector('[data-testid="heavy-view"]')),
             homeStillMounted: Boolean(document.querySelector('[data-testid="home-view"]')),
+            headerCallsAtFrame1: window.__headerActionGetterCalls,
           });
         });
       });
@@ -177,12 +197,14 @@ renderWebApp(<App />);
       homeCurrent: string | null;
       heavyMounted: boolean;
       homeStillMounted: boolean;
+      headerCallsAtFrame1: number;
     };
 
     expect(firstFrame.heavyCurrent).toBe("page");
     expect(firstFrame.homeCurrent).toBeNull();
     expect(firstFrame.heavyMounted).toBe(false);
     expect(firstFrame.homeStillMounted).toBe(true);
+    expect(firstFrame.headerCallsAtFrame1).toBe(headerCallsBeforeClick);
     expect(firstFrame.elapsedMs).toBeLessThan(100);
 
     await waitFor(`Boolean(document.querySelector('[data-testid="heavy-view"]'))`);
@@ -233,14 +255,42 @@ renderWebApp(<App />);
     expect(guardedState.homeCurrent).toBeNull();
     expect(guardedState.otherStillMounted).toBe(true);
 
-    // Dismiss unsaved-changes dialog and clear dirty state.
+    // Dismiss unsaved-changes dialog (keeping dirty), then confirm discard to verify callback resets state and navigates.
     await webview.evaluate(`(() => {
       const cancel = [...document.querySelectorAll('[role="alertdialog"] button, [role="dialog"] button')]
         .find((el) => el.textContent?.trim() === "Cancel" || el.textContent?.trim() === "Stay");
       cancel?.click();
-      window.__setDirty(false);
     })()`);
     await waitFor(`!document.querySelector('[role="alertdialog"], [role="dialog"]')`);
+    await webview.evaluate(`(() => {
+      const btn = [...document.querySelectorAll("#wapp-sidebar button")].find((el) => el.textContent?.trim() === "Home");
+      btn?.click();
+    })()`);
+    await waitFor(`Boolean(document.querySelector('[role="alertdialog"], [role="dialog"]'))`);
+    await webview.evaluate(`(() => {
+      const confirm = [...document.querySelectorAll('[role="alertdialog"] button, [role="dialog"] button')]
+        .find((el) => el.textContent?.trim() === "Discard changes");
+      confirm?.click();
+    })()`);
+    await waitFor(`Boolean(document.querySelector('[data-testid="home-view"]'))`);
+    expect(await webview.evaluate(`window.__dirty`)).toBe(false);
+
+    // 4. Rapid return to the already-committed route cancels the intermediate commit without remounting Home.
+    const homeMountsBeforeReturn = await webview.evaluate(`window.__homeMounts`) as number;
+    const rapidReturn = await webview.evaluate(`(async () => {
+      const findSidebarButton = (label) =>
+        [...document.querySelectorAll("#wapp-sidebar button")].find((el) => el.textContent?.trim() === label);
+      findSidebarButton("Other")?.click();
+      findSidebarButton("Home")?.click();
+      await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 40)));
+      return {
+        homeCurrent: findSidebarButton("Home")?.getAttribute("aria-current"),
+        otherCurrent: findSidebarButton("Other")?.getAttribute("aria-current"),
+        homeMounted: Boolean(document.querySelector('[data-testid="home-view"]')),
+      };
+    })()`) as { homeCurrent: string | null; otherCurrent: string | null; homeMounted: boolean };
+    expect(rapidReturn).toEqual({ homeCurrent: "page", otherCurrent: null, homeMounted: true });
+    expect(await webview.evaluate(`window.__homeMounts`)).toBe(homeMountsBeforeReturn);
 
     // 4. On mobile drawer, tapping Heavy selects immediately and skips view transitions while closing.
     await webview.resize(390, 844);

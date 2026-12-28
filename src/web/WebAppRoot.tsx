@@ -158,15 +158,16 @@ function WebAppRootContent({
     sidebar.pinning ? sidebar.pinning.storageKey : undefined,
     { enabled: pinningEnabled && frameworkReady, ready: pinningSnapshotReady, nodes: allPinnableItems, provider: sidebar.pinning ? sidebar.pinning.provider : undefined },
   );
+  const { ready: sidebarPinsReady, pinIds: sidebarPinIds, pin: pinSidebarNode, unpin: unpinSidebarNode } = sidebarPins;
   const pinningActionFor = useCallback((node: SidebarNode, snapshotReady = pinningSnapshotReady): ActionMenuItem | undefined => {
-    if (!snapshotReady || !sidebarPins.ready || !pinningEnabled || !node.pinnable || !node.route) return undefined;
+    if (!snapshotReady || !sidebarPinsReady || !pinningEnabled || !node.pinnable || !node.route) return undefined;
     const id = node.pinId ?? node.id;
-    const pinned = sidebarPins.pinIds.has(id);
+    const pinned = sidebarPinIds.has(id);
     if (node.hidePin && !pinned) return undefined;
     return pinned
-      ? { id: "unpin", label: "Unpin from sidebar", systemImage: "pin.slash", group: "manage", groupLabel: "Manage", onAction: () => sidebarPins.unpin(id) }
-      : { id: "pin", label: "Pin to sidebar", systemImage: "pin", group: "manage", groupLabel: "Manage", onAction: () => sidebarPins.pin(node) };
-  }, [pinningEnabled, pinningSnapshotReady, sidebarPins]);
+      ? { id: "unpin", label: "Unpin from sidebar", systemImage: "pin.slash", group: "manage", groupLabel: "Manage", onAction: () => unpinSidebarNode(id) }
+      : { id: "pin", label: "Pin to sidebar", systemImage: "pin", group: "manage", groupLabel: "Manage", onAction: () => pinSidebarNode(node) };
+  }, [pinSidebarNode, pinningEnabled, pinningSnapshotReady, sidebarPinIds, sidebarPinsReady, unpinSidebarNode]);
   const addPinningAction = useCallback((node: SidebarNode, snapshotReady: boolean): SidebarNode => {
     const pinAction = pinningActionFor(node, snapshotReady);
     if (!pinAction) return node;
