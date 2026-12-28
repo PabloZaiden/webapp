@@ -408,6 +408,53 @@ textarea::placeholder {
   scrollbar-color: transparent transparent;
 }
 
+.wapp-sidebar-docked {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 50%;
+  display: flex;
+  flex-direction: column;
+  margin: 0 0.625rem;
+  padding: 0.25rem 0;
+  border-top: 1px solid var(--wapp-border-soft);
+}
+
+.wapp-sidebar-docked > .wapp-sidebar-tree-level,
+.wapp-sidebar-docked > .wapp-sidebar-tree-level > .wapp-sidebar-section {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+.wapp-sidebar-docked > .wapp-sidebar-tree-level > .wapp-sidebar-section.top {
+  padding: 0;
+}
+
+.wapp-sidebar-docked > .wapp-sidebar-tree-level > .wapp-sidebar-section > .wapp-sidebar-section-title {
+  flex: 0 0 auto;
+}
+
+.wapp-sidebar-docked > .wapp-sidebar-tree-level > .wapp-sidebar-section > .wapp-sidebar-collapsible {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+
+.wapp-sidebar-docked > .wapp-sidebar-tree-level > .wapp-sidebar-section > .wapp-sidebar-collapsible > .wapp-collapsible-inner {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--wapp-border) transparent;
+}
+
+.wapp-sidebar-docked > .wapp-sidebar-tree-level > .wapp-sidebar-section > .wapp-sidebar-collapsible:is(.wapp-collapsible-enter, .wapp-collapsible-exit) > .wapp-collapsible-inner {
+  overflow: hidden;
+}
+
+.wapp-sidebar-docked:has(~ .wapp-sidebar-pins) .wapp-collapsible-inner {
+  scrollbar-color: transparent transparent;
+}
+
 .wapp-sidebar-tools {
   margin: 0.5rem 0.625rem 0;
   display: flex;
@@ -991,6 +1038,10 @@ textarea::placeholder {
   border-top: 0;
   min-height: 3.25rem;
   padding-block: 0.375rem max(0.375rem, var(--wapp-safe-area-bottom));
+}
+
+.wapp-sidebar[data-compact-footer] .wapp-sidebar-body:has(> .wapp-sidebar-docked) + .wapp-sidebar-dock {
+  border-top: 1px solid var(--wapp-border-soft);
 }
 
 .wapp-sidebar[data-compact-footer] > .wapp-sidebar-body:last-child {

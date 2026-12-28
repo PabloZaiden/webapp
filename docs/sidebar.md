@@ -147,6 +147,7 @@ Sidebar nodes support:
 | `itemLayout` | `default` (default) or `subtitle-above-title`; the latter keeps the subtitle and textual badge on the first line and lets the title wrap below |
 | `swipeActions` | Optional actions revealed by dragging an item left; callbacks target that item without activating its route |
 | `render` | Optional custom content renderer for `type: "item"` nodes; it receives the node, active/child-collapse state, navigation, and actions |
+| `dock` | `"bottom"` on a non-destination `type: "section"` pins it below the scrollable list, directly above the footer dock; ignored during search |
 | `defaultCollapsed` | Initial collapsed state |
 
 Item rows share a disclosure gutter only when at least one sibling item has

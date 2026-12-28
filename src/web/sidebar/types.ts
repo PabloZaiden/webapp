@@ -104,6 +104,8 @@ export interface SidebarNode {
   destination?: "explore" | "shortcut";
   /** Fixed heading, group label or title only shown during search. */
   sectionStyle?: "heading" | "label" | "hidden";
+  /** Pin a collapsible section to the bottom of the sidebar body, above the footer dock. Ignored during search and on destinations. */
+  dock?: "bottom";
   sectionIcon?: ReactNode;
   separated?: boolean;
   /** Route-backed item whose children replace the list when selected. */
