@@ -26,7 +26,7 @@ export * from "./api-client";
 export { initializeWebAppClient, getWebAppClientBootstrap } from "./client-bootstrap";
 export * from "./preferences";
 export { readStorage as readPreference, writeStorage as writePreference, warnStorageIssue as warnPreferenceIssue } from "./storage";
-export { isVisualViewportReduced, useVisualViewport, type VisualViewportState } from "./visual-viewport";
+export { getLayoutViewportHeight, isVisualViewportReduced, useVisualViewport, type VisualViewportState } from "./visual-viewport";
 export * from "./runtime";
 export { ResourceImage } from "./resource-image";
 export * from "./sidebar/types";

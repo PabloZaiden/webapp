@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { isVisualViewportReduced, observeVisualViewport } from "./visual-viewport";
+import { getLayoutViewportHeight, isVisualViewportReduced, observeVisualViewport } from "./visual-viewport";
 import {
   MOBILE_MEDIA_QUERY,
   MOBILE_STATE_ATTRIBUTE,
@@ -82,7 +82,7 @@ export function useMobileViewportHeight(isMobile: boolean): void {
       if (!viewport || !isEditableElement(document.activeElement)) {
         return false;
       }
-      return isVisualViewportReduced(viewport, window.innerHeight, viewport.scale);
+      return isVisualViewportReduced(viewport, getLayoutViewportHeight(), viewport.scale);
     };
 
     const sync = () => {
@@ -98,7 +98,7 @@ export function useMobileViewportHeight(isMobile: boolean): void {
       if (!shouldUseVisualViewport) {
         clearViewportHeight();
       } else {
-        const height = Math.round(viewport?.height ?? window.innerHeight);
+        const height = Math.round(viewport?.height ?? getLayoutViewportHeight());
         if (height > 0) {
           root.style.setProperty("--wapp-viewport-height", `${height}px`);
         }
