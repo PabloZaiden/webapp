@@ -1,0 +1,178 @@
+import { describe, expect, test } from "bun:test";
+import { rmSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { buildWebAppClient } from "@pablozaiden/webapp/build";
+import { getLayoutViewportHeight, isVisualViewportReduced } from "../src/web/visual-viewport";
+
+function resolveWebViewBackend(): { type: "chrome"; path: string; url: false; argv: string[] } | undefined {
+  if (process.platform !== "linux") return undefined;
+  const path = Bun.which("chromium") ?? Bun.which("google-chrome") ?? Bun.which("chromium-browser");
+  if (!path) throw new Error("Unable to locate Chromium or Google Chrome for Bun.WebView.");
+  return { type: "chrome", path, url: false, argv: ["--no-sandbox", "--disable-dev-shm-usage"] };
+}
+
+describe("getLayoutViewportHeight", () => {
+  test("prefers documentElement.clientHeight when window.innerHeight transiently shrinks to visualViewport.height", () => {
+    const height = getLayoutViewportHeight(
+      { innerHeight: 546 },
+      { documentElement: { clientHeight: 874 } },
+    );
+    expect(height).toBe(874);
+    expect(isVisualViewportReduced({ height: 546, offsetTop: 328 }, height, 1)).toBe(true);
+  });
+
+  test("falls back to window.innerHeight when clientHeight is unavailable or zero", () => {
+    expect(getLayoutViewportHeight({ innerHeight: 844 }, { documentElement: { clientHeight: 0 } })).toBe(844);
+    expect(getLayoutViewportHeight({ innerHeight: 714 }, { documentElement: { clientHeight: 714 } })).toBe(714);
+    expect(getLayoutViewportHeight(undefined, undefined)).toBe(0);
+  });
+});
+
+test("useMobileViewportHeight keeps --wapp-viewport-height set during iOS WebKit innerHeight shrinkage", async () => {
+  const directory = resolve(".cache/tests", `visual-viewport-${crypto.randomUUID()}`);
+  const fixture = join(directory, "input");
+  const output = join(directory, "public");
+  let server: ReturnType<typeof Bun.serve> | undefined;
+  let webview: Bun.WebView | undefined;
+  try {
+    await Bun.write(join(fixture, "main.tsx"), `
+import "@pablozaiden/webapp/web/styles.css";
+import { Page, WebAppRoot, renderWebApp, type WebAppRoute } from "@pablozaiden/webapp/web";
+
+declare global {
+  interface Window {
+    __emitViewportState: (state: { innerHeight: number; viewportHeight: number; offsetTop: number; event: "resize" | "scroll" }) => void;
+  }
+}
+
+let simulatedInnerHeight = 874;
+let simulatedViewportHeight = 874;
+let simulatedOffsetTop = 0;
+const listeners = { resize: new Set<() => void>(), scroll: new Set<() => void>() };
+
+Object.defineProperty(window, "innerHeight", {
+  configurable: true,
+  get: () => simulatedInnerHeight,
+});
+
+Object.defineProperty(document.documentElement, "clientHeight", {
+  configurable: true,
+  get: () => 874,
+});
+
+Object.defineProperty(window, "visualViewport", {
+  configurable: true,
+  value: {
+    get height() { return simulatedViewportHeight; },
+    get offsetTop() { return simulatedOffsetTop; },
+    get scale() { return 1; },
+    addEventListener(type: "resize" | "scroll", listener: () => void) {
+      listeners[type]?.add(listener);
+    },
+    removeEventListener(type: "resize" | "scroll", listener: () => void) {
+      listeners[type]?.delete(listener);
+    },
+  },
+});
+
+window.__emitViewportState = ({ innerHeight, viewportHeight, offsetTop, event }) => {
+  simulatedInnerHeight = innerHeight;
+  simulatedViewportHeight = viewportHeight;
+  simulatedOffsetTop = offsetTop;
+  for (const listener of listeners[event]) {
+    listener();
+  }
+};
+
+function ChatPage() {
+  return (
+    <Page layout="full">
+      <textarea id="composer" placeholder="Write a message" />
+    </Page>
+  );
+}
+
+const homeRoute: WebAppRoute = { view: "chat" };
+
+renderWebApp(
+  <WebAppRoot
+    appName="Visual Viewport Test"
+    homeRoute={homeRoute}
+    sidebar={{ getNodes: () => [{ id: "chat", label: "Chat", route: { view: "chat" } }] }}
+    routes={{ chat: <ChatPage /> }}
+  />,
+);
+`);
+    await buildWebAppClient({
+      entry: pathToFileURL(join(fixture, "main.tsx")),
+      outdir: output,
+      appName: "Visual Viewport Test",
+      title: "Visual Viewport Test",
+      apiBaseUrl: "/",
+    });
+
+    server = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      async fetch(request) {
+        const pathname = decodeURIComponent(new URL(request.url).pathname).replace(/^\/+/, "");
+        const file = Bun.file(join(output, pathname || "index.html"));
+        if (!await file.exists()) return new Response(null, { status: 404 });
+        return new Response(file);
+      },
+    });
+
+    const backend = resolveWebViewBackend();
+    webview = new Bun.WebView({ width: 390, height: 874, ...(backend ? { backend } : {}) });
+    await webview.navigate(`http://127.0.0.1:${server.port}/#/chat`);
+
+    async function waitFor<T>(expression: string, timeoutMs = 4_000): Promise<T> {
+      const deadline = Date.now() + timeoutMs;
+      while (Date.now() < deadline) {
+        const value = await webview!.evaluate(expression) as T;
+        if (value) return value;
+        await Bun.sleep(25);
+      }
+      const debug = await webview!.evaluate(`({
+        href: location.href,
+        html: document.body?.innerHTML?.slice(0, 400) ?? null,
+      })`);
+      throw new Error(`Timed out waiting for condition: ${expression}\nDebug: ${JSON.stringify(debug)}`);
+    }
+
+    await waitFor<boolean>(`Boolean(document.getElementById("composer"))`);
+
+    // Focus composer and simulate iOS WebKit reporting innerHeight === visualViewport.height during keyboard scroll
+    await webview.evaluate(`(() => {
+      document.getElementById("composer")?.focus();
+      window.__emitViewportState({ innerHeight: 546, viewportHeight: 546, offsetTop: 328, event: "resize" });
+    })()`);
+    const afterResize = await waitFor<string>(
+      `document.documentElement.style.getPropertyValue("--wapp-viewport-height") || null`,
+    );
+    expect(afterResize).toBe("546px");
+
+    // Subsequent vv.scroll with scrollTop reset to 0 while innerHeight still lags at 546 must NOT clear --wapp-viewport-height
+    await webview.evaluate(`window.__emitViewportState({ innerHeight: 546, viewportHeight: 546, offsetTop: 0, event: "scroll" })`);
+    await Bun.sleep(60);
+    const afterScroll = await webview.evaluate(
+      `document.documentElement.style.getPropertyValue("--wapp-viewport-height")`,
+    );
+    expect(afterScroll).toBe("546px");
+
+    // Dismiss keyboard and verify --wapp-viewport-height clears back to 100dvh
+    await webview.evaluate(`(() => {
+      document.getElementById("composer")?.blur();
+      window.__emitViewportState({ innerHeight: 874, viewportHeight: 874, offsetTop: 0, event: "resize" });
+    })()`);
+    const cleared = await waitFor<boolean>(
+      `document.documentElement.style.getPropertyValue("--wapp-viewport-height") === ""`,
+    );
+    expect(cleared).toBe(true);
+  } finally {
+    webview?.close();
+    await server?.stop(true);
+    rmSync(directory, { recursive: true, force: true });
+  }
+}, 30_000);
