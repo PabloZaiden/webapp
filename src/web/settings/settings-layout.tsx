@@ -168,8 +168,9 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
     if (!categoryChanged) return;
     const currentPending = pendingTargetRef.current;
     if (currentPending && currentPending.categoryId === category) return;
+    contentRef.current?.scrollTo({ top: 0 });
     container.current?.scrollTo({ top: 0 });
-  }, [category]);
+  }, [category, contentRef]);
 
   useEffect(() => {
     if (!pendingTarget || pendingTarget.categoryId !== category) {
@@ -187,7 +188,8 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
     let settled = false;
     let observer: MutationObserver | null = null;
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
-    const scrollHost = container.current;
+    const containerEl = container.current;
+    const scrollHost = isNarrowLayout() ? containerEl : contentRef.current;
 
     const cleanup = () => {
       if (observer) {
@@ -212,9 +214,10 @@ export function SettingsLayout({ categories, category, onCategoryChange, search,
       if (element) {
         highlightAndScroll(element, pendingTarget.focusOnArrival);
       } else {
-        scrollHost?.scrollTo({ top: 0 });
+        contentRef.current?.scrollTo({ top: 0 });
+        containerEl?.scrollTo({ top: 0 });
         if (pendingTarget.focusOnArrival) {
-          scrollHost?.querySelector<HTMLSelectElement>(".wapp-settings-category-select select")?.focus({ preventScroll: true });
+          containerEl?.querySelector<HTMLSelectElement>(".wapp-settings-category-select select")?.focus({ preventScroll: true });
         }
       }
       setPendingTarget((current) => (current?.nonce === pendingTarget.nonce ? null : current));
