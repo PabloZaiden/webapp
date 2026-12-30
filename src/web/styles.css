@@ -2785,6 +2785,8 @@ textarea::placeholder {
 
 .wapp-settings-container {
   container: wapp-settings / inline-size;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -2792,40 +2794,54 @@ textarea::placeholder {
 }
 
 .wapp-settings {
+  --wapp-settings-content-gap: 1.5rem;
   flex: 1;
   min-height: 0;
   height: 100%;
-  overflow: auto;
+  overflow: clip;
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr);
-  align-content: start;
-  align-items: start;
-  gap: 2rem;
+  grid-template-columns: 13rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
   background: var(--wapp-shell-bg);
-  padding: 1.25rem 1.5rem 1.5rem;
+  padding: 0;
   font-size: 0.875rem;
 }
 
 .wapp-settings.wapp-settings-with-search {
-  grid-template-columns: minmax(13.5rem, 15.625rem) minmax(0, 1fr);
-  column-gap: clamp(2rem, 4vw, 3.375rem);
+  --wapp-settings-content-gap: calc(clamp(2rem, 4vw, 3.375rem) - 0.5rem);
+  grid-template-columns: minmax(15.5rem, 17.625rem) minmax(0, 1fr);
 }
 
 .wapp-settings-sidebar {
-  position: sticky;
-  top: 0;
-  display: grid;
-  gap: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: clip;
+  padding: 1rem 0 0 1.25rem;
 }
 
 .wapp-settings-search {
-  margin: 0.5rem 0.625rem 0;
+  flex: 0 0 auto;
+  margin: 0.75rem 1.125rem 0 0.875rem;
 }
 
 .wapp-settings-nav {
   display: grid;
   gap: 0.25rem;
+  align-content: start;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--wapp-border) transparent;
+  padding: 0.25rem 0.5rem max(1.5rem, var(--wapp-mobile-bottom-clearance)) 0.25rem;
+  scroll-padding-bottom: var(--wapp-mobile-bottom-clearance);
 }
 
 .wapp-settings-nav button {
@@ -2861,9 +2877,17 @@ textarea::placeholder {
 .wapp-settings-search-results {
   display: grid;
   gap: 0.25rem;
+  align-content: start;
   min-width: 0;
-  max-height: min(65vh, 32rem);
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--wapp-border) transparent;
+  padding: 0.25rem 0.5rem max(1.5rem, var(--wapp-mobile-bottom-clearance)) 0.25rem;
+  scroll-padding-bottom: var(--wapp-mobile-bottom-clearance);
 }
 
 .wapp-settings-search-result {
@@ -2920,6 +2944,13 @@ textarea::placeholder {
 
 .wapp-settings-content {
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 1.25rem 1.5rem max(1.5rem, var(--wapp-mobile-bottom-clearance)) var(--wapp-settings-content-gap);
+  scroll-padding-bottom: var(--wapp-mobile-bottom-clearance);
 }
 
 @keyframes wapp-setting-highlight {
@@ -2959,12 +2990,22 @@ textarea::placeholder {
 @container wapp-settings (max-width: 800px) {
   .wapp-settings {
     display: block;
+    overflow: auto;
+    padding: 1.25rem 1.5rem max(1.5rem, var(--wapp-mobile-bottom-clearance));
   }
 
   .wapp-settings-sidebar {
     position: static;
+    display: grid;
+    height: auto;
+    overflow: visible;
+    padding: 0;
     gap: 0.75rem;
     margin-bottom: 1.25rem;
+  }
+
+  .wapp-settings-search {
+    margin: 0.5rem 0.625rem 0;
   }
 
   .wapp-settings-nav {
@@ -2976,8 +3017,16 @@ textarea::placeholder {
   }
 
   .wapp-settings-search-results {
+    flex: none;
     max-height: none;
     overflow: visible;
+    padding: 0;
+  }
+
+  .wapp-settings-content {
+    height: auto;
+    overflow: visible;
+    padding: 0;
   }
 
   .wapp-settings-content-search-active {
@@ -4240,12 +4289,21 @@ select.wapp-input,
 :root[data-wapp-mobile] .wapp-settings {
   padding: 0.875rem 0.875rem max(1rem, var(--wapp-mobile-bottom-clearance));
   display: block;
+  overflow: auto;
 }
 
 :root[data-wapp-mobile] .wapp-settings-sidebar {
   position: static;
+  display: grid;
+  height: auto;
+  overflow: visible;
+  padding: 0;
   gap: 0.75rem;
   margin-bottom: 1.25rem;
+}
+
+:root[data-wapp-mobile] .wapp-settings-search {
+  margin: 0.5rem 0.625rem 0;
 }
 
 :root[data-wapp-mobile] .wapp-settings-nav {
@@ -4257,8 +4315,16 @@ select.wapp-input,
 }
 
 :root[data-wapp-mobile] .wapp-settings-search-results {
+  flex: none;
   max-height: none;
   overflow: visible;
+  padding: 0;
+}
+
+:root[data-wapp-mobile] .wapp-settings-content {
+  height: auto;
+  overflow: visible;
+  padding: 0;
 }
 
 :root[data-wapp-mobile] .wapp-settings-content-search-active {
