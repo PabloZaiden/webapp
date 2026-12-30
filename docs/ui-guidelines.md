@@ -143,8 +143,22 @@ live primary submitters remain mounted for implicit keyboard submission and
 continuous fit measurement.
 `imageURL` supplies its bundled raster logo; hosts must load it successfully
 before accepting presentation and must not fetch credentials or remote images.
-`systemImage` optionally supplies the host's system symbol for a sidebar,
-primary or page-menu action. Activation returns to the current web callback
+`systemImage` optionally supplies the host's system symbol (for example, an
+Apple SF Symbol) for a sidebar, primary or page-menu action and is always the
+default choice: built-in system symbols are free, already supported and tested,
+and adapt automatically across display scales and Dynamic Type.
+`templateImageURL` is strictly a last resort when no suitable system glyph
+exists. Always keep `systemImage` populated alongside `templateImageURL` as a
+fallback for older or non-template hosts. `templateImageURL` must point to a
+same-origin bundled monochrome alpha-mask PNG (`image/png`, single-color ink on
+a transparent background); hosts validate the same-origin bundled URL and PNG
+bounds before accepting presentation. On iOS toolbars, logical icon slots are
+`28 × 28 pt` on the toolbar and `22 × 22 pt` inside page menus, so export
+custom template PNGs at `84 × 84 px` (`28 × 28 pt` at `@3x`, minimum `84 px`
+on the longest edge, maximum `512 × 512 px`) and resample at the active display
+scale (`@2x`/`@3x`) into template rendering mode so icons stay crisp without
+upscaling and inherit native accent, active, disabled and destructive tinting.
+Activation returns to the current web callback
 registry, scoped to the route visit; disabled/busy actions and blocking web
 dialogs cannot be bypassed. Native form actions retain validation and an actual
 submitter. Destructive menu items remain last and destructive.

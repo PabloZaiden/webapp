@@ -44,6 +44,7 @@ export interface SidebarAction {
   label?: string;
   icon?: ReactNode;
   systemImage?: string;
+  templateImageURL?: string;
   disabled?: boolean;
   active?: boolean;
   busy?: boolean;
@@ -62,6 +63,7 @@ export type ActionMenuItem = {
   label: string;
   icon?: ReactNode;
   systemImage?: string;
+  templateImageURL?: string;
   group?: string;
   groupLabel?: string;
   quick?: boolean;
