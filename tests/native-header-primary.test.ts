@@ -32,6 +32,7 @@ declare global {
     __flushNextPendingUpdate: () => boolean;
     __pendingUpdateCount: () => number;
     __setLongDisabled: (value: boolean) => void;
+    __setEntityTemplate: (value: string | undefined) => void;
     __submissions: Array<{ form: string; value: string }>;
     __createdCount: number;
     __entityNewChatCount: number;
@@ -155,10 +156,12 @@ function CreateRoute() {
 }
 
 function EntityRoute() {
+  const [templateImageURL, setTemplateImageURL] = useState<string | undefined>("icons/new-chat-template.png");
+  window.__setEntityTemplate = setTemplateImageURL;
   useHeaderActions({
     primary: [{ id: "new-chat", label: "New Chat", onAction: () => { window.__entityNewChatCount += 1; } }],
     overflow: [
-      { id: "new-chat", label: "New Chat", quick: true, group: "create", groupLabel: "Create", systemImage: "plus.bubble", onAction: () => { window.__entityNewChatCount += 1; } },
+      { id: "new-chat", label: "New Chat", quick: true, group: "create", groupLabel: "Create", systemImage: "plus.bubble", templateImageURL, onAction: () => { window.__entityNewChatCount += 1; } },
       { id: "new-terminal", label: "New Terminal", quick: true, group: "create", groupLabel: "Create", systemImage: "terminal", onAction: () => {} },
       { id: "edit-entity", label: "Edit", group: "manage", onAction: () => {} },
     ],
@@ -173,6 +176,9 @@ renderWebApp(
     appName="Native Header Test"
     homeRoute={homeRoute}
     sidebar={{
+      topActions: [
+        { id: "quick-chat", title: "Quick Chat", systemImage: "bubble.left", templateImageURL: "icons/quick-chat-template.png", onAction: () => {} },
+      ],
       getNodes: () => [
         { id: "form", label: "Edit Item", route: { view: "form" } },
         { id: "long", label: "Long Action", route: { view: "long" } },
@@ -362,7 +368,8 @@ renderWebApp(
     const nativeEntity = await waitFor<{
       primaryVisible: boolean;
       hasWebMenu: boolean;
-      primary: Array<{ label: string; quick?: boolean; group?: string; systemImage?: string }>;
+      primary: Array<{ label: string; quick?: boolean; group?: string; systemImage?: string; templateImageURL?: string }>;
+      sidebarQuickChat: { systemImage?: string; templateImageURL?: string } | null;
       menuLabels: string[];
     }>(`(() => {
       const snap = window.__toolbarSnapshots?.at(-1);
@@ -372,19 +379,47 @@ renderWebApp(
       const hasWebMenu = Boolean(header.querySelector('button[aria-haspopup="menu"]'));
       const hasSidebarToggle = Boolean(header.querySelector('button[aria-label*="sidebar" i]'));
       if (hasWebMenu || hasSidebarToggle || snap.primary.length !== 1 || snap.primary[0].label !== "New Chat") return null;
+      const quickChat = snap.sidebar.find((i) => i.label === "Quick Chat");
       return {
         primaryVisible: getComputedStyle(btn).visibility === "visible",
         hasWebMenu,
-        primary: snap.primary.map(({ label, quick, group, systemImage }) => ({ label, quick, group, systemImage })),
+        primary: snap.primary.map(({ label, quick, group, systemImage, templateImageURL }) => ({ label, quick, group, systemImage, templateImageURL })),
+        sidebarQuickChat: quickChat ? { systemImage: quickChat.systemImage, templateImageURL: quickChat.templateImageURL } : null,
         menuLabels: snap.menu.map((i) => i.label),
       };
     })()`);
     expect(nativeEntity).toEqual({
       primaryVisible: true,
       hasWebMenu: false,
-      primary: [{ label: "New Chat", quick: true, group: "create", systemImage: "plus.bubble" }],
+      primary: [{
+        label: "New Chat",
+        quick: true,
+        group: "create",
+        systemImage: "plus.bubble",
+        templateImageURL: `http://127.0.0.1:${server.port}/icons/new-chat-template.png`,
+      }],
+      sidebarQuickChat: {
+        systemImage: "bubble.left",
+        templateImageURL: `http://127.0.0.1:${server.port}/icons/quick-chat-template.png`,
+      },
       menuLabels: ["New Terminal", "Edit"],
     });
+
+    // Updating or clearing only templateImageURL on an overflow action must republish the merged primary icon.
+    await webview.evaluate(`window.__setEntityTemplate("icons/new-chat-alt.png")`);
+    const updatedTemplate = await waitFor<string | null>(`(() => {
+      const url = window.__toolbarSnapshots?.at(-1)?.primary?.[0]?.templateImageURL;
+      return url && url.endsWith("/icons/new-chat-alt.png") ? url : null;
+    })()`);
+    expect(updatedTemplate).toBe(`http://127.0.0.1:${server.port}/icons/new-chat-alt.png`);
+
+    await webview.evaluate(`window.__setEntityTemplate(undefined)`);
+    const clearedTemplate = await waitFor<{ systemImage?: string; hasTemplate: boolean } | null>(`(() => {
+      const primary = window.__toolbarSnapshots?.at(-1)?.primary?.[0];
+      if (!primary || "templateImageURL" in primary) return null;
+      return { systemImage: primary.systemImage, hasTemplate: "templateImageURL" in primary };
+    })()`);
+    expect(clearedTemplate).toEqual({ systemImage: "plus.bubble", hasTemplate: false });
 
     // Back to #/form at 390px under native presentation: both the header button and native bridge submit the form.
     await webview.resize(390, 700);

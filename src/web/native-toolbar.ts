@@ -10,6 +10,7 @@ export interface NativeToolbarItem {
   label: string;
   systemImage?: string;
   imageURL?: string;
+  templateImageURL?: string;
   group?: string;
   groupLabel?: string;
   quick?: boolean;
@@ -77,11 +78,24 @@ function publishToolbar(host: NativeToolbarHost, snapshot: NativeToolbarSnapshot
   return next;
 }
 
+export function resolveNativeToolbarImageURL(source: string | undefined): string | undefined {
+  const trimmed = source?.trim();
+  if (!trimmed) return undefined;
+  if (typeof window === "undefined" || !window.location?.href) return trimmed;
+  try {
+    return new URL(trimmed, window.location.href).href;
+  } catch {
+    return trimmed;
+  }
+}
+
 export function nativeMenuAction(item: ActionMenuItem & { loading?: boolean }, id: string): NativeToolbarAction {
   const group = normalizeActionMenuGroup(item.group);
   const groupLabel = normalizeActionMenuGroup(item.groupLabel);
+  const templateImageURL = resolveNativeToolbarImageURL(item.templateImageURL);
   return {
     id, label: item.label, systemImage: item.systemImage,
+    ...(templateImageURL ? { templateImageURL } : {}),
     ...(group ? { group } : {}),
     ...(groupLabel ? { groupLabel } : {}),
     ...(item.quick ? { quick: true } : {}),

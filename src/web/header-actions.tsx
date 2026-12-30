@@ -66,6 +66,7 @@ function sameActionMenuShape(first: ActionMenuItem[], second: ActionMenuItem[]):
     return item.id === other.id
       && item.label === other.label
       && item.systemImage === other.systemImage
+      && item.templateImageURL === other.templateImageURL
       && item.group === other.group
       && item.groupLabel === other.groupLabel
       && item.quick === other.quick

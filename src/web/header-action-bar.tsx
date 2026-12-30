@@ -17,6 +17,7 @@ function mergePrimaryMenuItem(
     id,
     icon: action.icon ?? overflowItem.icon,
     systemImage: action.systemImage ?? overflowItem.systemImage,
+    templateImageURL: action.templateImageURL ?? overflowItem.templateImageURL,
     group: action.group ?? overflowItem.group,
     groupLabel: action.groupLabel ?? overflowItem.groupLabel,
     quick: action.quick ?? overflowItem.quick,

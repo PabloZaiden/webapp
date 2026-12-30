@@ -116,11 +116,27 @@ describe("action menu grouping and native context menu preparation", () => {
     expect(singleQuick.rest.map((item) => item.id)).toEqual(["only", "other"]);
 
     const quickNative = nativeMenuAction(
-      { id: "delete", label: "Delete", systemImage: "trash", quick: true, destructive: true, onAction: noop },
+      {
+        id: "delete",
+        label: "Delete",
+        systemImage: "trash",
+        templateImageURL: "/icons/custom-delete.png",
+        quick: true,
+        destructive: true,
+        onAction: noop,
+      },
       "menu:delete:0",
     );
     expect(quickNative.quick).toBe(true);
     expect(quickNative.destructive).toBe(true);
+    expect(quickNative.systemImage).toBe("trash");
+    expect(quickNative.templateImageURL).toBe("/icons/custom-delete.png");
+
+    const blankTemplate = nativeMenuAction(
+      { id: "plain", label: "Plain", systemImage: "star", templateImageURL: "   ", onAction: noop },
+      "menu:plain:1",
+    );
+    expect(blankTemplate.templateImageURL).toBeUndefined();
   });
 
   test("revalidates pending native menu selection against current actions", () => {

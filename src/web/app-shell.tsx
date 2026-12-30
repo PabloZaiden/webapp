@@ -10,7 +10,7 @@ import { MainContentOverlay } from "./main-content-overlay";
 import { routeToHash } from "./routing";
 import type { SidebarCollapsedState } from "./sidebar-state";
 import type { ActionMenuItem, SidebarAction, SidebarNode, WebAppRoute } from "./sidebar/types";
-import { nativeMenuAction, useNativeToolbar } from "./native-toolbar";
+import { nativeMenuAction, resolveNativeToolbarImageURL, useNativeToolbar } from "./native-toolbar";
 import { useNativeHeaderLayout } from "./native-header-layout";
 import { useTheme } from "./theme";
 import { RecoverableImage } from "./image-recovery";
@@ -250,6 +250,7 @@ export function AppShell({
           ...action,
           icon: action.icon ?? overflowMatch.icon,
           systemImage: action.systemImage ?? overflowMatch.systemImage,
+          templateImageURL: action.templateImageURL ?? overflowMatch.templateImageURL,
           group: action.group ?? overflowMatch.group,
           groupLabel: action.groupLabel ?? overflowMatch.groupLabel,
           quick: action.quick ?? overflowMatch.quick,
@@ -270,12 +271,16 @@ export function AppShell({
         disabled: false, active: routeKey === routeToHash(homeRoute), busy: false, destructive: false,
         invoke: navigateHome,
       },
-      ...topActions.map((action, index) => ({
-        id: `app:${action.id}:${index}`, label: action.title, systemImage: action.systemImage,
-        disabled: action.disabled === true, active: action.active === true,
-        busy: action.busy === true, destructive: false,
-        invoke: () => runSidebarHeaderAction(action),
-      })),
+      ...topActions.map((action, index) => {
+        const templateImageURL = resolveNativeToolbarImageURL(action.templateImageURL);
+        return {
+          id: `app:${action.id}:${index}`, label: action.title, systemImage: action.systemImage,
+          ...(templateImageURL ? { templateImageURL } : {}),
+          disabled: action.disabled === true, active: action.active === true,
+          busy: action.busy === true, destructive: false,
+          invoke: () => runSidebarHeaderAction(action),
+        };
+      }),
       {
         id: "sidebar:settings", label: "Open settings", systemImage: "gearshape",
         disabled: false, active: routeViewKey === "#/settings", busy: false, destructive: false,
