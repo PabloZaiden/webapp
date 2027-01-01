@@ -6,7 +6,7 @@ The framework intentionally provides a consistent base UI:
 - Sidebar lists scroll independently of search, pinned shortcuts, the version footer and navigation actions.
 - Sidebar width is desktop-first and collapsible; mobile uses a drawer with backdrop.
 - Desktop sidebar collapse is a persisted shell preference; mobile drawer openness is transient and is reset when the responsive mode changes.
-- The app title in the sidebar navigates home.
+- The Home button in the sidebar navigates home.
 - Settings and collapse controls are framework-owned.
 - The sidebar shows the version by default. Use `sidebar.footer` for a compact or update-only footer.
 - Main content should prefer panels, toolbars, badges and simple forms over custom one-off layouts.

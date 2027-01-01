@@ -65,7 +65,6 @@ function normalizeSidebarNodeSnapshot(value: SidebarNode[] | SidebarNodeSnapshot
 
 function WebAppRootContent({
   appName,
-  appIcon,
   homeRoute,
   appearance,
   sidebar,
@@ -298,7 +297,6 @@ function WebAppRootContent({
     <HeaderActionsProvider base={headerActions}>
       <AppShell
         appName={appName}
-        appIcon={appIcon}
         homeRoute={homeRoute}
         topActions={sidebar.topActions ?? []}
         sidebarBottomContent={sidebar.bottomContent}

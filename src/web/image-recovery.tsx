@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ImgHTMLAttributes } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createLogger } from "./logger";
 
 interface ImageRecoveryState {
@@ -50,19 +50,4 @@ export function useImageRecovery(identity: unknown) {
   }, [error]);
 
   return { attempt, error, onError, onLoad };
-}
-
-export function RecoverableImage({ src, onError, onLoad, ...props }:
-  Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & { src: string }) {
-  const recovery = useImageRecovery(src);
-  return <img {...props} key={`${src}\0${recovery.attempt}`} src={src}
-    title={recovery.error?.message ?? props.title}
-    onError={event => {
-      recovery.onError(new Error("Unable to load image."));
-      onError?.(event);
-    }}
-    onLoad={event => {
-      recovery.onLoad();
-      onLoad?.(event);
-    }} />;
 }

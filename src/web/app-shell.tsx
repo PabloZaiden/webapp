@@ -13,7 +13,6 @@ import type { ActionMenuItem, SidebarAction, SidebarNode, WebAppRoute } from "./
 import { nativeMenuAction, resolveNativeToolbarImageURL, useNativeToolbar } from "./native-toolbar";
 import { useNativeHeaderLayout } from "./native-header-layout";
 import { useTheme } from "./theme";
-import { RecoverableImage } from "./image-recovery";
 import type { HeaderPrimaryAction, WebAppRootProps } from "./root-types";
 
 const EMPTY_PRIMARY_ACTIONS: HeaderPrimaryAction[] = [];
@@ -56,20 +55,8 @@ function ActionIcon({ icon }: { icon?: ReactNode }) {
   return <>{icon}</>;
 }
 
-function normalizeAppIconSource(value: unknown): string | undefined {
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    return trimmed || undefined;
-  }
-  if (typeof URL !== "undefined" && value instanceof URL) {
-    return value.href;
-  }
-  return undefined;
-}
-
 export interface AppShellProps extends SidebarBrowserProps {
   appName: string;
-  appIcon?: string | URL;
   homeRoute: WebAppRoute;
   topActions: SidebarAction[];
   sidebarBottomContent?: ReactNode;
@@ -105,7 +92,6 @@ export interface AppShellProps extends SidebarBrowserProps {
 
 export function AppShell({
   appName,
-  appIcon,
   homeRoute,
   topActions,
   sidebarBottomContent,
@@ -186,8 +172,6 @@ export function AppShell({
   }, [blocked, focusSearch, isMobile, sidebarSearchEnabled, toggleSidebarCollapsed]);
 
   const sidebarToggleLabel = sidebarCollapsed ? "Show sidebar" : "Collapse sidebar";
-  const appIconSource = normalizeAppIconSource(appIcon);
-  const hasAppIcon = Boolean(appIconSource);
   const closeSidebar = () => setSidebarOpen(false);
   const nativeLayout = useNativeHeaderLayout(mainHeaderRef, sidebarRef);
   const drawerLayerRef = useRef<HTMLDivElement>(null);
@@ -235,8 +219,6 @@ export function AppShell({
     if (currentRouteHash() === routeToHash(homeRoute)) commit();
     else navigate(homeRoute, commit);
   };
-  const nativeAppIcon = appIconSource && typeof window !== "undefined" && window.webappNativeToolbar
-    ? new URL(appIconSource, window.location.href).href : undefined;
   const overflowById = new Map<string, ActionMenuItem>();
   for (const action of headerActions) {
     if (action.id && !overflowById.has(action.id)) overflowById.set(action.id, action);
@@ -266,8 +248,7 @@ export function AppShell({
     sidebarRef,
     sidebar: [
       {
-        id: "sidebar:home", label: appName, imageURL: nativeAppIcon,
-        systemImage: nativeAppIcon ? undefined : "house",
+        id: "sidebar:home", label: appName, systemImage: "house",
         disabled: false, active: routeKey === routeToHash(homeRoute), busy: false, destructive: false,
         invoke: navigateHome,
       },
@@ -350,15 +331,14 @@ export function AppShell({
           className="wapp-sidebar"
         >
         {!nativeToolbar.active ? <div className="wapp-sidebar-header">
-          <button
-            type="button"
-            className={`wapp-brand ${hasAppIcon ? "wapp-brand-with-icon" : "wapp-icon-button wapp-sidebar-top-button"}`}
+          <IconButton
+            className="wapp-brand wapp-sidebar-top-button"
             aria-label={appName}
             title={appName}
             onClick={navigateHome}
           >
-            {appIconSource ? <RecoverableImage src={appIconSource} alt="" /> : <Icon name="home" />}
-          </button>
+            <Icon name="home" />
+          </IconButton>
           <div className="wapp-sidebar-actions">
             {topActions.length ? (
               <div className="wapp-sidebar-app-actions">

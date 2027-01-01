@@ -2,29 +2,12 @@
 
 `WebAppRoot` owns the app shell: fixed sidebar header, search, pin shelf, scrollable lists, footer actions, main title bar and mobile drawer behavior.
 
-The sidebar home button always displays an icon. Supply an application icon:
-
-```tsx
-import appIcon from "./icons/app.png"; // SVG imports are supported too
-
-<WebAppRoot
-  appName="My App"
-  appIcon={appIcon}
-  homeRoute={{ view: "home" }}
-  sidebar={{ getNodes: buildSidebarNodes }}
-  routes={{ home: <Home /> }}
-/>
-```
-
-`appIcon` accepts a browser-resolvable `string` or `URL`. The framework renders
-SVG and PNG sources inside a square rounded tile. When `appIcon` is omitted,
-the button uses the framework's Home glyph, matching the native toolbar's
-`house` fallback. Both presentations keep `appName` as the accessible name and
-tooltip, without displaying the name in the sidebar. The button opens `homeRoute`
-and returns the sidebar to its initial list, clearing search even if the app
-is already on that route. To use the same artwork for the
-sidebar and the PWA, import the local asset in both the frontend and server
-entrypoints and configure the server-side `web.icons` option described in
+The sidebar home button displays the framework's Home glyph, matching the native
+toolbar's `house` symbol, and keeps `appName` as its accessible name and tooltip
+without displaying the name in the sidebar. Clicking it opens `homeRoute` and
+returns the sidebar to its initial list, clearing search even if the app is
+already on that route. Configure browser and PWA icons on the server with
+`web.icons`, as described in
 [Framework-owned web document and PWA metadata](server.md#framework-owned-web-document-and-pwa-metadata).
 
 ```tsx
