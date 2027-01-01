@@ -1,7 +1,6 @@
 import { Badge, Button, ConfirmDialog, DataList, DataListRow, EmptyState, EntityHeader, ErrorState, FormActions, Page, Panel, SelectField, TextAreaField, TextField, ThemeProvider, ThemeSelect, WebAppRoot, appJson, configureWebAppPreferences, createBrowserPreferenceAdapter, initializeWebAppTheme, renderWebApp, replaceWebAppRoute, useCallback, useEffect, useLiveQuery, useState, type ActionMenuItem, type SidebarNode, type SidebarNodeSnapshot, type WebAppRoute } from "@pablozaiden/webapp/web";
 import "@pablozaiden/webapp/web/styles.css";
 import "./styles.css";
-import favicon from "../favicon.svg";
 
 interface Section {
   id: string;
@@ -518,7 +517,6 @@ function NotesTodoApp({ authEnabled }: { authEnabled: boolean }) {
   return (
     <><WebAppRoot
       appName="Notes TODO"
-      appIcon={favicon}
       homeRoute={{ view: "home" }}
       mainOverlay={error ? (
         <ErrorState title="Could not load notes and tasks" description={error.message} action={<Button type="button" onClick={() => void refresh()}>Retry</Button>} />

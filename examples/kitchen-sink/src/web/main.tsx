@@ -1,7 +1,6 @@
 import { Badge, Button, DateTimeValue, EmptyState, ErrorState, Page, Panel, TextField, ThemeSelect, WebAppRoot, appFetch, appPath, appRequest, appWebSocketUrl, renderWebApp, replaceHashRoute, useCallback, useEffect, useHeaderActions, useLiveQuery, useMemo, useState, useToast, type ActionMenuItem, type SidebarNode, type WebAppRoute } from "@pablozaiden/webapp/web";
 import "@pablozaiden/webapp/web/styles.css";
 import "./styles.css";
-import favicon from "../favicon.svg";
 
 interface Project {
   id: string;
@@ -170,7 +169,6 @@ function KitchenSinkApp() {
   return (
     <WebAppRoot
       appName="Kitchen Sink"
-      appIcon={favicon}
       homeRoute={{ view: "home" }}
       mainOverlay={error ? (
         <ErrorState title="Could not load projects" description={error.message} action={<Button type="button" onClick={() => void refresh()}>Retry</Button>} />

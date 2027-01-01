@@ -248,6 +248,7 @@ renderWebApp(
       primaryIds: string[];
       primaryLabels: string[];
       menuLabels: string[];
+      homeItem: { systemImage?: string; imageURL?: string } | null;
       headerPaddingX: number;
     }>(`(() => {
       const snap = window.__toolbarSnapshots?.at(-1);
@@ -260,6 +261,7 @@ renderWebApp(
       const hasSidebarToggle = Boolean(header.querySelector('button[aria-label*="sidebar" i]'));
       if (!visible || width <= 0 || hasWebMenu || hasSidebarToggle || snap.primary.length !== 1) return null;
       const style = getComputedStyle(header);
+      const home = snap.sidebar.find((i) => i.id === "sidebar:home") ?? null;
       return {
         visible,
         width,
@@ -267,6 +269,7 @@ renderWebApp(
         primaryIds: snap.primary.map((i) => i.id),
         primaryLabels: snap.primary.map((i) => i.label),
         menuLabels: snap.menu.map((i) => i.label),
+        homeItem: home ? { systemImage: home.systemImage, imageURL: home.imageURL } : null,
         headerPaddingX: parseFloat(style.paddingLeft) + parseFloat(style.paddingRight),
       };
     })()`);
@@ -276,6 +279,7 @@ renderWebApp(
     expect(formState.hasWebMenu).toBe(false);
     expect(formState.primaryLabels).toEqual(["Save Changes"]);
     expect(formState.menuLabels).toEqual(["Reset"]);
+    expect(formState.homeItem).toEqual({ systemImage: "house", imageURL: undefined });
 
     // Resize to a width where Save Changes fits on its own under native presentation (primaryWidth <= innerWidth / 2)
     // but overflows alongside the web overflow trigger (primaryWidth + menuWidth > innerWidth / 2).
